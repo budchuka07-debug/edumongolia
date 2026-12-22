@@ -55,7 +55,7 @@ Lesson files stay behind the classroom access check. A paid lesson does not give
 
 ## Auth and data
 
-Existing `/join` email auth needs Supabase. This environment has no `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The chemistry classroom therefore keeps its own server register in `data/edu-chemistry.json` when Supabase is not configured. If those variables are set, sign-up and sign-in also call the existing Supabase auth actions. Lesson file links are separate: they use the project URL and `SUPABASE_SERVICE_ROLE_KEY`, and they do not switch the classroom sign-in by itself. The file bytes are not stored in Supabase.
+Existing `/join` email auth needs Supabase. This environment has no `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The chemistry classroom therefore keeps its own server register in `data/edu-chemistry.json` when Supabase is not configured. If those variables are set, chemistry sign-up and sign-in use that same Supabase project. After Supabase accepts the password, the classroom session comes from the Supabase user. Name, role, and grade are stored in user metadata. The local JSON register is only a classroom copy for teacher assignment. It is not required for sign-in. If Supabase asks the user to confirm email, the account page says so. Register and sign-in failures show the real reason, such as a short name, an existing email, an unconfirmed email, or a wrong password. Lesson file links are separate: they use the project URL and `SUPABASE_SERVICE_ROLE_KEY`, and they do not switch the classroom sign-in by itself. The file bytes are not stored in Supabase.
 
 `supabase/grade6-chemistry.sql` reuses `profiles`, `user_roles`, and `subjects`. It is not applied from this app.
 

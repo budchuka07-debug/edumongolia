@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { chemistryAuthMessage } from "@/lib/chemistry/auth-errors";
 import { chemCopy } from "@/lib/chemistry/copy";
 import type { PublicAccount } from "@/lib/chemistry/types";
 
@@ -37,21 +38,37 @@ export function ChemistryAccountForm() {
 
   async function send(action: "up" | "in" | "out", form?: HTMLFormElement) {
     const data = form ? new FormData(form) : new FormData();
+    const name = String(data.get("name") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const password = String(data.get("password") ?? "");
+    if (action === "up" && (name.length < 2 || !email.includes("@") || password.length < 8)) {
+      setMessage(t.authInvalid);
+      return;
+    }
+    if (action === "in" && (!email.includes("@") || password.length < 8)) {
+      setMessage(t.authInvalid);
+      return;
+    }
     const response = await fetch("/api/chemistry/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action,
-        email: String(data.get("email") ?? ""),
-        password: String(data.get("password") ?? ""),
-        name: String(data.get("name") ?? ""),
+        email,
+        password,
+        name,
         role: String(data.get("role") ?? "student"),
         grade: Number(data.get("grade") ?? 6),
       }),
     });
     const result = await response.json();
+    if (result.confirm) {
+      setAccount(null);
+      setMessage(t.confirmEmail);
+      return;
+    }
     if (!result.ok) {
-      setMessage(result.error === "exists" ? "Email already registered." : "Could not sign in.");
+      setMessage(chemistryAuthMessage(result.error, result.detail, t));
       return;
     }
     setAccount(result.account ?? null);
@@ -96,9 +113,9 @@ export function ChemistryAccountForm() {
       onSubmit={(event) => event.preventDefault()}
     >
       <p className="text-sm leading-6 text-muted-foreground">{mode === "supabase" ? t.supabaseAuth : t.localAuth}</p>
-      <label className="block text-sm font-medium">{t.name}<input className={field} name="name" /></label>
-      <label className="block text-sm font-medium">{t.email}<input className={field} name="email" type="email" required /></label>
-      <label className="block text-sm font-medium">{t.password}<input className={field} name="password" type="password" minLength={8} required /></label>
+      <label className="block text-sm font-medium">{t.name}<input className={field} name="name" minLength={2} autoComplete="name" /></label>
+      <label className="block text-sm font-medium">{t.email}<input className={field} name="email" type="email" required autoComplete="email" /></label>
+      <label className="block text-sm font-medium">{t.password}<input className={field} name="password" type="password" minLength={8} required autoComplete="current-password" /></label>
       <label className="block text-sm font-medium">
         {t.roleStudent} / {t.roleTeacher}
         <select className={field} name="role" defaultValue="student">

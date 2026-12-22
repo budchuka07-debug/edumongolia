@@ -37,14 +37,17 @@ export async function POST(request: Request) {
       grade: Number(body.grade) || 6,
     });
     if (!result.ok) return NextResponse.json(result, { status: 400 });
+    if ("confirm" in result && result.confirm) {
+      return NextResponse.json({ ok: true, confirm: true, account: null, mode: chemistryAuthMode() });
+    }
     const response = NextResponse.json({ ok: true, account: result.account, mode: chemistryAuthMode() });
-    response.cookies.set(sessionCookie(result.sessionId));
+    if (result.sessionId) response.cookies.set(sessionCookie(result.sessionId));
     return response;
   }
 
   const result = await signInChemistryAccount(email, password);
   if (!result.ok) return NextResponse.json(result, { status: 400 });
   const response = NextResponse.json({ ok: true, account: result.account, mode: chemistryAuthMode() });
-  response.cookies.set(sessionCookie(result.sessionId));
+  if (result.sessionId) response.cookies.set(sessionCookie(result.sessionId));
   return response;
 }
