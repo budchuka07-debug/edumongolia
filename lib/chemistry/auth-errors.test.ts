@@ -11,6 +11,7 @@ assert.equal(mapChemistryAuthError({ code: "over_email_send_rate_limit", message
 assert.equal(mapChemistryAuthError({ code: "email_address_invalid", message: "Unable to validate email address: invalid format" }).error, "invalid");
 assert.equal(mapChemistryAuthError({ message: "Something else" }).error, "auth");
 assert.equal(mapChemistryAuthError({ message: "Something else" }).detail, "Something else");
+assert.equal(mapChemistryAuthError({ message: "fetch failed" }).detail, "The classroom could not reach Supabase Auth.");
 
 const copy = {
   authInvalid: "invalid",

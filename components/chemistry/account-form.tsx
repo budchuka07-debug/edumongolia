@@ -65,14 +65,23 @@ export function ChemistryAccountForm() {
     if (result.confirm) {
       setAccount(null);
       setMessage(t.confirmEmail);
+      window.dispatchEvent(new Event("chemistry-auth-changed"));
       return;
     }
     if (!result.ok) {
       setMessage(chemistryAuthMessage(result.error, result.detail, t));
       return;
     }
-    setAccount(result.account ?? null);
-    setMessage(action === "out" ? "" : t.saved);
+    if (action === "out") {
+      setAccount(null);
+      setMessage("");
+      window.dispatchEvent(new Event("chemistry-auth-changed"));
+      return;
+    }
+    const current = await fetch("/api/chemistry/auth").then((response) => response.json()).catch(() => null);
+    setAccount(current?.account ?? result.account ?? null);
+    setMessage(t.saved);
+    window.dispatchEvent(new Event("chemistry-auth-changed"));
   }
 
   if (account) {

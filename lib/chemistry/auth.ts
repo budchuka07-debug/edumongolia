@@ -2,16 +2,15 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { supabasePublicConfig } from "@/lib/supabase/env";
 import { supabaseServer } from "@/lib/supabase/server";
+import {
+  accountFromUser,
+  classroomMetadata,
+  metadataHasClassroomRole,
+  type AuthUser,
+} from "./auth-account";
 import { mapChemistryAuthError } from "./auth-errors";
 import { ChemistryStoreError, readChemistryStore, updateChemistryStore } from "./store";
 import { CHEM_SESSION_COOKIE, type ChemAccount, type ChemRole, type PublicAccount } from "./types";
-
-type AuthUser = {
-  id: string;
-  email?: string | null;
-  user_metadata?: Record<string, unknown> | null;
-  identities?: unknown[] | null;
-};
 
 function hashPassword(password: string, salt: string) {
   return scryptSync(password, salt, 32).toString("hex");
@@ -27,32 +26,18 @@ function publicAccount(account: ChemAccount): PublicAccount {
   };
 }
 
-function metaString(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
+function authFailure(error: unknown) {
+  const message = error instanceof Error ? error.message : "Supabase Auth failed.";
+  return mapChemistryAuthError({ message });
 }
 
-function metaRole(value: unknown, fallback: ChemRole): ChemRole {
-  return value === "teacher" || value === "student" ? value : fallback;
-}
-
-function metaGrade(value: unknown, role: ChemRole, fallback: number | null) {
-  if (role !== "student") return null;
-  const grade = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(grade) && grade > 0 ? grade : fallback ?? 6;
-}
-
-function accountFromUser(user: AuthUser, local?: ChemAccount | null): PublicAccount | null {
-  const email = user.email?.trim().toLowerCase();
-  if (!email) return null;
-  const role = metaRole(user.user_metadata?.role, local?.role ?? "student");
-  const name = metaString(user.user_metadata?.name) || local?.name || email.split("@")[0] || "Student";
-  return {
-    id: user.id,
-    email,
-    name,
-    role,
-    grade: metaGrade(user.user_metadata?.grade, role, local?.grade ?? 6),
-  };
+async function localAccountByEmail(email: string) {
+  try {
+    const store = await readChemistryStore();
+    return store.accounts.find((item) => item.email === email) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function rememberClassroomAccount(account: PublicAccount, password?: string) {
@@ -100,6 +85,23 @@ async function localSessionFor(accountId: string) {
   }
 }
 
+async function persistClassroomMetadata(
+  supabase: NonNullable<Awaited<ReturnType<typeof supabaseServer>>>,
+  account: PublicAccount,
+) {
+  try {
+    await supabase.auth.updateUser({ data: classroomMetadata(account) });
+  } catch {
+    // The signed-in session still stands if metadata cannot be rewritten.
+  }
+}
+
+async function classroomAccountFromUser(user: AuthUser) {
+  const email = user.email?.trim().toLowerCase() ?? "";
+  const local = metadataHasClassroomRole(user) ? null : await localAccountByEmail(email);
+  return accountFromUser(user, local);
+}
+
 export function chemistryAuthMode() {
   return supabasePublicConfig() ? "supabase" : "local";
 }
@@ -108,12 +110,15 @@ export async function currentChemistryAccount(): Promise<PublicAccount | null> {
   if (supabasePublicConfig()) {
     const supabase = await supabaseServer();
     if (supabase) {
-      const { data } = await supabase.auth.getUser();
-      const user = data.user;
-      if (user?.email) {
-        const store = await readChemistryStore();
-        const local = store.accounts.find((item) => item.email === user.email?.toLowerCase()) ?? null;
-        return accountFromUser(user, local);
+      try {
+        const { data } = await supabase.auth.getUser();
+        const user = data.user;
+        if (user?.email) {
+          const account = await classroomAccountFromUser(user);
+          if (account) return account;
+        }
+      } catch {
+        // Fall through to the local classroom cookie if Supabase Auth cannot be reached.
       }
     }
   }
@@ -121,11 +126,15 @@ export async function currentChemistryAccount(): Promise<PublicAccount | null> {
   const jar = await cookies();
   const sessionId = jar.get(CHEM_SESSION_COOKIE)?.value;
   if (!sessionId) return null;
-  const store = await readChemistryStore();
-  const session = store.sessions.find((item) => item.id === sessionId);
-  if (!session) return null;
-  const account = store.accounts.find((item) => item.id === session.accountId);
-  return account ? publicAccount(account) : null;
+  try {
+    const store = await readChemistryStore();
+    const session = store.sessions.find((item) => item.id === sessionId);
+    if (!session) return null;
+    const account = store.accounts.find((item) => item.id === session.accountId);
+    return account ? publicAccount(account) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function registerChemistryAccount(input: {
@@ -138,6 +147,7 @@ export async function registerChemistryAccount(input: {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
   const password = input.password;
+  const grade = input.role === "student" ? input.grade ?? 6 : null;
   if (!email.includes("@") || password.length < 8 || name.length < 2) {
     return { ok: false as const, error: "invalid" as const };
   }
@@ -145,33 +155,30 @@ export async function registerChemistryAccount(input: {
   if (supabasePublicConfig()) {
     const supabase = await supabaseServer();
     if (!supabase) return { ok: false as const, error: "auth" as const, detail: "Supabase is not available." };
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          name,
-          role: input.role,
-          grade: input.role === "student" ? input.grade ?? 6 : null,
-        },
-      },
-    });
-    if (error) return mapChemistryAuthError(error);
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      return { ok: false as const, error: "exists" as const };
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: classroomMetadata({ name, role: input.role, grade }) },
+      });
+      if (error) return mapChemistryAuthError(error);
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return { ok: false as const, error: "exists" as const };
+      }
+      const account = data.user ? accountFromUser(data.user) : null;
+      if (!account) return { ok: false as const, error: "auth" as const, detail: "Supabase did not return an account." };
+      const signedIn = { ...account, name, role: input.role, grade };
+      if (!data.session) {
+        await rememberClassroomAccount(signedIn, password);
+        return { ok: true as const, confirm: true as const, account: null, sessionId: null };
+      }
+      await persistClassroomMetadata(supabase, signedIn);
+      await rememberClassroomAccount(signedIn, password);
+      const sessionId = await localSessionFor(signedIn.id);
+      return { ok: true as const, account: signedIn, sessionId };
+    } catch (error) {
+      return authFailure(error);
     }
-    const account = data.user ? accountFromUser(data.user) : null;
-    if (!account) return { ok: false as const, error: "auth" as const, detail: "Supabase did not return an account." };
-    await rememberClassroomAccount({ ...account, name, role: input.role, grade: input.role === "student" ? input.grade ?? 6 : null }, password);
-    if (!data.session) {
-      return { ok: true as const, confirm: true as const, account: null, sessionId: null };
-    }
-    const sessionId = await localSessionFor(account.id);
-    return {
-      ok: true as const,
-      account: { ...account, name, role: input.role, grade: input.role === "student" ? input.grade ?? 6 : null },
-      sessionId,
-    };
   }
 
   return updateChemistryStore((store) => {
@@ -184,7 +191,7 @@ export async function registerChemistryAccount(input: {
       email,
       name,
       role: input.role,
-      grade: input.role === "student" ? input.grade ?? 6 : null,
+      grade,
       salt,
       passwordHash: hashPassword(password, salt),
       createdAt: new Date().toISOString(),
@@ -206,15 +213,20 @@ export async function signInChemistryAccount(emailRaw: string, password: string)
   if (supabasePublicConfig()) {
     const supabase = await supabaseServer();
     if (!supabase) return { ok: false as const, error: "auth" as const, detail: "Supabase is not available." };
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return mapChemistryAuthError(error);
-    const store = await readChemistryStore();
-    const local = store.accounts.find((item) => item.email === email) ?? null;
-    const account = data.user ? accountFromUser(data.user, local) : null;
-    if (!account) return { ok: false as const, error: "auth" as const, detail: "Supabase did not return an account." };
-    await rememberClassroomAccount(account, password);
-    const sessionId = await localSessionFor(account.id);
-    return { ok: true as const, account, sessionId };
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return mapChemistryAuthError(error);
+      const account = data.user ? await classroomAccountFromUser(data.user) : null;
+      if (!account) return { ok: false as const, error: "auth" as const, detail: "Supabase did not return an account." };
+      if (data.user && !metadataHasClassroomRole(data.user)) {
+        await persistClassroomMetadata(supabase, account);
+      }
+      await rememberClassroomAccount(account, password);
+      const sessionId = await localSessionFor(account.id);
+      return { ok: true as const, account, sessionId };
+    } catch (error) {
+      return authFailure(error);
+    }
   }
 
   return updateChemistryStore((store) => {
@@ -238,14 +250,24 @@ export async function signInChemistryAccount(emailRaw: string, password: string)
 export async function signOutChemistryAccount() {
   if (supabasePublicConfig()) {
     const supabase = await supabaseServer();
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Clear the classroom cookie even if Supabase Auth cannot be reached.
+      }
+    }
   }
   const jar = await cookies();
   const sessionId = jar.get(CHEM_SESSION_COOKIE)?.value;
   if (!sessionId) return;
-  await updateChemistryStore((store) => {
-    store.sessions = store.sessions.filter((item) => item.id !== sessionId);
-  });
+  try {
+    await updateChemistryStore((store) => {
+      store.sessions = store.sessions.filter((item) => item.id !== sessionId);
+    });
+  } catch (error) {
+    if (!(error instanceof ChemistryStoreError)) throw error;
+  }
 }
 
 export function sessionCookie(sessionId: string) {
@@ -256,5 +278,6 @@ export function sessionCookie(sessionId: string) {
     sameSite: "lax" as const,
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
+    secure: process.env.NODE_ENV === "production",
   };
 }

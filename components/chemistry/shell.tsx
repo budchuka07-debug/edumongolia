@@ -28,10 +28,15 @@ export function ChemistryShell({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<PublicAccount | null>(null);
 
   useEffect(() => {
-    fetch("/api/chemistry/auth")
-      .then((response) => response.json())
-      .then((data) => setAccount(data.account ?? null))
-      .catch(() => setAccount(null));
+    function loadAccount() {
+      fetch("/api/chemistry/auth")
+        .then((response) => response.json())
+        .then((data) => setAccount(data.account ?? null))
+        .catch(() => setAccount(null));
+    }
+    loadAccount();
+    window.addEventListener("chemistry-auth-changed", loadAccount);
+    return () => window.removeEventListener("chemistry-auth-changed", loadAccount);
   }, [pathname]);
 
   return (

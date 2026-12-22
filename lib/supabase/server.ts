@@ -13,9 +13,16 @@ export async function supabaseServer() {
       },
       setAll(items) {
         try {
-          for (const item of items) jar.set(item.name, item.value, item.options);
+          for (const item of items) {
+            jar.set(item.name, item.value, {
+              ...item.options,
+              path: item.options?.path ?? "/",
+              sameSite: item.options?.sameSite ?? "lax",
+              secure: item.options?.secure ?? process.env.NODE_ENV === "production",
+            });
+          }
         } catch {
-          // Server Components cannot always write cookies. The route handler can.
+          // Server Components cannot always write cookies. The route handler and proxy can.
         }
       },
     },
