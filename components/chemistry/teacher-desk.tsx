@@ -65,6 +65,8 @@ export function ChemistryTeacherDesk() {
     studentEmail: "",
     testTitle: "",
     pending: "",
+    className: "",
+    extra: "",
   });
   const [formMessage, setFormMessage] = useState("");
 
@@ -133,6 +135,8 @@ export function ChemistryTeacherDesk() {
           <label className="text-sm">{t.googleFormEmail}<input className={field} value={formEntries.studentEmail} onChange={(event) => setFormEntries((current) => ({ ...current, studentEmail: event.target.value }))} /></label>
           <label className="text-sm">{t.googleFormTitle}<input className={field} value={formEntries.testTitle} onChange={(event) => setFormEntries((current) => ({ ...current, testTitle: event.target.value }))} /></label>
           <label className="text-sm">{t.googleFormPending}<input className={field} value={formEntries.pending} onChange={(event) => setFormEntries((current) => ({ ...current, pending: event.target.value }))} /></label>
+          <label className="text-sm">{t.googleFormClass}<input className={field} value={formEntries.className} onChange={(event) => setFormEntries((current) => ({ ...current, className: event.target.value }))} /></label>
+          <label className="text-sm">{t.googleFormExtra}<input className={field} value={formEntries.extra} onChange={(event) => setFormEntries((current) => ({ ...current, extra: event.target.value }))} /></label>
           <Button type="submit">{t.googleFormSave}</Button>
         </form>
         {formMessage ? <p className="mt-3 text-sm">{formMessage}</p> : null}

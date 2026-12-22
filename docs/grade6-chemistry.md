@@ -39,13 +39,13 @@ The project store has A-level chemistry paper notes and a Stage 9 science mark s
 
 ## Google Form
 
-No Google Form URL, form ID, or entry IDs are stored in this repository. The student browser never receives them. The teacher can paste them on the chemistry teacher desk, or they can be set on the server:
+The chemistry classroom sends test results to Bud's public Google Form from the server. The student browser never receives the form entry IDs. The live form asks for test name, student name, class, score, percentage, analysis, and answers as paragraph fields. A still-required untitled paragraph field is filled with a short classroom note. The teacher can still paste a different form on the chemistry teacher desk, or the same values can be set on the server:
 
 - `EDU_CHEMISTRY_GOOGLE_FORM_URL` — the form view or edit link, or `EDU_CHEMISTRY_GOOGLE_FORM_ID`
 - `EDU_CHEMISTRY_GFORM_SCORE` — required entry ID for the score
 - `EDU_CHEMISTRY_GFORM_ANSWERS` — required entry ID for the child's answers
 - `EDU_CHEMISTRY_GFORM_ANALYSIS` — required entry ID for the analysis
-- Optional: `EDU_CHEMISTRY_GFORM_STUDENT_NAME`, `EDU_CHEMISTRY_GFORM_STUDENT_EMAIL`, `EDU_CHEMISTRY_GFORM_TEST_TITLE`, `EDU_CHEMISTRY_GFORM_AVAILABLE`, `EDU_CHEMISTRY_GFORM_PERCENT`, `EDU_CHEMISTRY_GFORM_PENDING`
+- Optional: `EDU_CHEMISTRY_GFORM_STUDENT_NAME`, `EDU_CHEMISTRY_GFORM_STUDENT_EMAIL`, `EDU_CHEMISTRY_GFORM_TEST_TITLE`, `EDU_CHEMISTRY_GFORM_AVAILABLE`, `EDU_CHEMISTRY_GFORM_PERCENT`, `EDU_CHEMISTRY_GFORM_PENDING`, `EDU_CHEMISTRY_GFORM_CLASS`, `EDU_CHEMISTRY_GFORM_EXTRA`
 
 An entry ID may be `entry.123456789` or just `123456789`. Create one Google Form question for each field you want recorded. If the form is not configured, the test still saves in the app and the teacher desk says the form is missing. After a teacher marks a pending answer, the updated score is sent again when the form is configured.
 

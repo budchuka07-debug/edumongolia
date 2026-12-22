@@ -181,6 +181,8 @@ export type ChemGoogleFormSettings = {
     answers?: string;
     analysis?: string;
     pending?: string;
+    className?: string;
+    extra?: string;
   };
 };
 

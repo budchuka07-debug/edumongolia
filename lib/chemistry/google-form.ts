@@ -17,7 +17,9 @@ export type GoogleFormField =
   | "percent"
   | "answers"
   | "analysis"
-  | "pending";
+  | "pending"
+  | "className"
+  | "extra";
 
 const fieldEnv: Record<GoogleFormField, string> = {
   studentName: "EDU_CHEMISTRY_GFORM_STUDENT_NAME",
@@ -29,6 +31,22 @@ const fieldEnv: Record<GoogleFormField, string> = {
   answers: "EDU_CHEMISTRY_GFORM_ANSWERS",
   analysis: "EDU_CHEMISTRY_GFORM_ANALYSIS",
   pending: "EDU_CHEMISTRY_GFORM_PENDING",
+  className: "EDU_CHEMISTRY_GFORM_CLASS",
+  extra: "EDU_CHEMISTRY_GFORM_EXTRA",
+};
+
+const defaultGoogleForm: ChemGoogleFormSettings = {
+  formUrl: "https://docs.google.com/forms/d/e/1FAIpQLSfp4iWvyF5YU6jg0hhUdH_Oi-Hj1xSKDolWNKgMzdNx5nHtBg/viewform",
+  entries: {
+    testTitle: "entry.1301277346",
+    studentName: "entry.168311857",
+    className: "entry.1570586763",
+    score: "entry.39079671",
+    percent: "entry.1683447537",
+    analysis: "entry.1505871278",
+    answers: "entry.1018448931",
+    extra: "entry.1462076032",
+  },
 };
 
 const requiredFields: GoogleFormField[] = ["score", "answers", "analysis"];
@@ -128,7 +146,36 @@ export function readGoogleFormConfig(stored?: ChemGoogleFormSettings | null): {
   if (stored?.formUrl) {
     return configFrom(stored.formUrl, stored.entries, "Google Form URL");
   }
-  return fromEnv;
+  return configFrom(defaultGoogleForm.formUrl, defaultGoogleForm.entries, "Google Form URL");
+}
+
+export function googleFormDeskSettings(stored?: ChemGoogleFormSettings | null) {
+  const resolved = readGoogleFormConfig(stored);
+  if (stored?.formUrl) {
+    return { ...resolved.status, formUrl: stored.formUrl, entries: stored.entries };
+  }
+  if (resolved.config) {
+    return { ...resolved.status, formUrl: defaultGoogleForm.formUrl, entries: defaultGoogleForm.entries };
+  }
+  return { ...resolved.status, formUrl: "", entries: {} };
+}
+
+function viewformUrl(actionUrl: string) {
+  return actionUrl.replace(/\/formResponse$/, "/viewform");
+}
+
+function cookieHeader(response: Response) {
+  const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+  return cookies.map((cookie) => cookie.split(";")[0]).filter(Boolean).join("; ");
+}
+
+function hiddenValue(html: string, name: string) {
+  const match = html.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`)) ?? html.match(new RegExp(`name="${name}" value="([^"]*)"`));
+  return match?.[1] ?? "";
+}
+
+function recordedResponse(html: string) {
+  return /your response has been recorded/i.test(html);
 }
 
 function answerText(question: ChemQuestion | undefined, marked: ChemMarkedAnswer) {
@@ -142,7 +189,11 @@ function answerText(question: ChemQuestion | undefined, marked: ChemMarkedAnswer
       .map(([left, right]) => `${left} → ${right}`)
       .join("; ");
   }
-  if (value.order?.length) return value.order.join(", ");
+  if (value.order?.length) {
+    return value.order
+      .map((id) => question?.orderItems.find((item) => String(item.id) === String(id))?.label ?? String(id))
+      .join(", ");
+  }
   return "";
 }
 
@@ -200,6 +251,8 @@ export function buildGoogleFormRecord(input: {
     answers,
     analysis,
     pending: input.submission.pendingReview ? "yes" : "no",
+    className: input.student.grade ? String(input.student.grade) : "6",
+    extra: "Grade 6 chemistry",
   };
 }
 
@@ -229,16 +282,36 @@ export async function sendChemistryResultToGoogleForm(input: {
   }
 
   try {
+    const view = await fetch(viewformUrl(config.actionUrl), {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      redirect: "follow",
+    });
+    const viewHtml = await view.text();
+    const fbzx = hiddenValue(viewHtml, "fbzx");
+    if (fbzx) body.set("fbzx", fbzx);
+    body.set("fvv", hiddenValue(viewHtml, "fvv") || "1");
+    body.set("pageHistory", hiddenValue(viewHtml, "pageHistory") || "0");
+    body.set("submissionTimestamp", hiddenValue(viewHtml, "submissionTimestamp") || "-1");
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "Mozilla/5.0",
+      Referer: viewformUrl(config.actionUrl),
+    };
+    const cookies = cookieHeader(view);
+    if (cookies) headers.Cookie = cookies;
+
     const response = await fetch(config.actionUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers,
       body,
-      redirect: "manual",
+      redirect: "follow",
     });
-    if (response.status >= 200 && response.status < 400) {
+    const html = await response.text();
+    if (response.ok && recordedResponse(html)) {
       return { status: "sent" as const, reason: "Recorded in the Google Form.", at };
     }
-    return { status: "failed" as const, reason: `Google Form returned ${response.status}.`, at };
+    return { status: "failed" as const, reason: `Google Form returned ${response.status} without a recorded confirmation.`, at };
   } catch {
     return { status: "failed" as const, reason: "Google Form request failed.", at };
   }

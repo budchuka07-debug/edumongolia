@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
-import { parseGoogleFormSettings, readGoogleFormConfig, sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
+import { googleFormDeskSettings, parseGoogleFormSettings, readGoogleFormConfig, sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
 import { applyTeacherMark, rescore } from "@/lib/chemistry/grade";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 import type {
@@ -73,11 +73,7 @@ export async function GET(request: Request) {
     questions,
     assignments: store.assignments.filter((item) => !item.createdBy || item.createdBy === account.id),
     submissions,
-    googleForm: {
-      ...readGoogleFormConfig(store.googleForm).status,
-      formUrl: store.googleForm?.formUrl ?? "",
-      entries: store.googleForm?.entries ?? {},
-    },
+    googleForm: googleFormDeskSettings(store.googleForm),
   });
 }
 
