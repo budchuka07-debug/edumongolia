@@ -13,7 +13,16 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const pptMagic = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
 export function slidesRoot() {
-  return path.join(process.cwd(), "data", "edu-chemistry-uploads", "lessons");
+  const preferred = path.join(process.cwd(), "data", "edu-chemistry-uploads", "lessons");
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    fs.accessSync(preferred, fs.constants.W_OK);
+    return preferred;
+  } catch {
+    const fallback = path.join(os.tmpdir(), "edu-chemistry-uploads", "lessons");
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
 }
 
 export function lessonSlideDir(lessonId: string) {

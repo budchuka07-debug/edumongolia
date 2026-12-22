@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const account = await currentChemistryAccount();
   if (!account) return NextResponse.json({ ok: false, error: "sign-in" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
 
   if (!id) {
     const rows = store.submissions

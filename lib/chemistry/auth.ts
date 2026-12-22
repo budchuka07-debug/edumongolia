@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { supabasePublicConfig } from "@/lib/supabase/env";
 import { supabaseServer } from "@/lib/supabase/server";
 import { mapChemistryAuthError } from "./auth-errors";
-import { readChemistryStore, updateChemistryStore } from "./store";
+import { ChemistryStoreError, readChemistryStore, updateChemistryStore } from "./store";
 import { CHEM_SESSION_COOKIE, type ChemAccount, type ChemRole, type PublicAccount } from "./types";
 
 type AuthUser = {
@@ -56,39 +56,48 @@ function accountFromUser(user: AuthUser, local?: ChemAccount | null): PublicAcco
 }
 
 async function rememberClassroomAccount(account: PublicAccount, password?: string) {
-  await updateChemistryStore((store) => {
-    const existing = store.accounts.find((item) => item.email === account.email);
-    const salt = existing?.salt || randomBytes(16).toString("hex");
-    const passwordHash = password ? hashPassword(password, salt) : existing?.passwordHash || hashPassword(randomBytes(16).toString("hex"), salt);
-    const next: ChemAccount = {
-      id: account.id,
-      email: account.email,
-      name: account.name,
-      role: account.role,
-      grade: account.grade,
-      salt,
-      passwordHash,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
-    if (existing) {
-      Object.assign(existing, next);
-    } else {
-      store.accounts.push(next);
-    }
-    return next;
-  });
+  try {
+    await updateChemistryStore((store) => {
+      const existing = store.accounts.find((item) => item.email === account.email);
+      const salt = existing?.salt || randomBytes(16).toString("hex");
+      const passwordHash = password ? hashPassword(password, salt) : existing?.passwordHash || hashPassword(randomBytes(16).toString("hex"), salt);
+      const next: ChemAccount = {
+        id: account.id,
+        email: account.email,
+        name: account.name,
+        role: account.role,
+        grade: account.grade,
+        salt,
+        passwordHash,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      };
+      if (existing) {
+        Object.assign(existing, next);
+      } else {
+        store.accounts.push(next);
+      }
+      return next;
+    });
+  } catch (error) {
+    if (!(error instanceof ChemistryStoreError)) throw error;
+  }
 }
 
 async function localSessionFor(accountId: string) {
-  return updateChemistryStore((store) => {
-    const session = {
-      id: randomBytes(24).toString("hex"),
-      accountId,
-      createdAt: new Date().toISOString(),
-    };
-    store.sessions.push(session);
-    return session.id;
-  });
+  try {
+    return await updateChemistryStore((store) => {
+      const session = {
+        id: randomBytes(24).toString("hex"),
+        accountId,
+        createdAt: new Date().toISOString(),
+      };
+      store.sessions.push(session);
+      return session.id;
+    });
+  } catch (error) {
+    if (!(error instanceof ChemistryStoreError)) throw error;
+    return null;
+  }
 }
 
 export function chemistryAuthMode() {
@@ -102,7 +111,7 @@ export async function currentChemistryAccount(): Promise<PublicAccount | null> {
       const { data } = await supabase.auth.getUser();
       const user = data.user;
       if (user?.email) {
-        const store = readChemistryStore();
+        const store = await readChemistryStore();
         const local = store.accounts.find((item) => item.email === user.email?.toLowerCase()) ?? null;
         return accountFromUser(user, local);
       }
@@ -112,7 +121,7 @@ export async function currentChemistryAccount(): Promise<PublicAccount | null> {
   const jar = await cookies();
   const sessionId = jar.get(CHEM_SESSION_COOKIE)?.value;
   if (!sessionId) return null;
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
   const session = store.sessions.find((item) => item.id === sessionId);
   if (!session) return null;
   const account = store.accounts.find((item) => item.id === session.accountId);
@@ -199,7 +208,7 @@ export async function signInChemistryAccount(emailRaw: string, password: string)
     if (!supabase) return { ok: false as const, error: "auth" as const, detail: "Supabase is not available." };
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return mapChemistryAuthError(error);
-    const store = readChemistryStore();
+    const store = await readChemistryStore();
     const local = store.accounts.find((item) => item.email === email) ?? null;
     const account = data.user ? accountFromUser(data.user, local) : null;
     if (!account) return { ok: false as const, error: "auth" as const, detail: "Supabase did not return an account." };

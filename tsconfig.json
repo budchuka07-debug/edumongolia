@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "lib/marketplace/eligibility.test.ts", "lib/content/practice-exams.test.ts", "lib/content/school-exams.test.ts", "lib/content/grade-bank.test.ts", "lib/chemistry/grade.test.ts", "lib/chemistry/google-form.test.ts", "lib/chemistry/review.test.ts", "lib/chemistry/original-papers.test.ts", "lib/chemistry/slides.test.ts", "lib/chemistry/ownership.test.ts", "lib/chemistry/auth-errors.test.ts", "lib/catalog/catalog.test.ts", "lib/payments/payments.test.ts", "scripts"]
+  "exclude": ["node_modules", "lib/marketplace/eligibility.test.ts", "lib/content/practice-exams.test.ts", "lib/content/school-exams.test.ts", "lib/content/grade-bank.test.ts", "lib/chemistry/grade.test.ts", "lib/chemistry/google-form.test.ts", "lib/chemistry/review.test.ts", "lib/chemistry/original-papers.test.ts", "lib/chemistry/slides.test.ts", "lib/chemistry/ownership.test.ts", "lib/chemistry/auth-errors.test.ts", "lib/chemistry/durable.test.ts", "lib/catalog/catalog.test.ts", "lib/payments/payments.test.ts", "scripts"]
 }

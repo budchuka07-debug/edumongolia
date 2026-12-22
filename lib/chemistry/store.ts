@@ -1,13 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  chemistryDurableConfigured,
+  loadDurableClassroomStore,
+  saveDurableClassroomStore,
+} from "./durable";
 import { emptyStore, mergeSeed } from "./seed";
 import type { ChemStoreData } from "./types";
+
+export class ChemistryStoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ChemistryStoreError";
+  }
+}
 
 function storePath() {
   return process.env.EDU_CHEMISTRY_FILE || path.join(process.cwd(), "data", "edu-chemistry.json");
 }
 
-function readStore(): ChemStoreData {
+function readLocalStore(): ChemStoreData {
   try {
     const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath(), "utf8");
     const parsed = JSON.parse(raw) as ChemStoreData;
@@ -32,7 +44,7 @@ function readStore(): ChemStoreData {
   }
 }
 
-function writeStore(data: ChemStoreData) {
+function writeLocalStore(data: ChemStoreData) {
   const file = storePath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.tmp`;
@@ -43,21 +55,38 @@ function writeStore(data: ChemStoreData) {
 let chain: Promise<unknown> = Promise.resolve();
 let memoryStore: ChemStoreData | null = null;
 
-export function readChemistryStore() {
-  const data = readStore();
+async function hydrateStore() {
+  if (chemistryDurableConfigured()) {
+    const durable = await loadDurableClassroomStore();
+    if (durable) {
+      memoryStore = durable;
+      return durable;
+    }
+  }
+  const data = readLocalStore();
   memoryStore = data;
   return data;
 }
 
+export async function readChemistryStore() {
+  return hydrateStore();
+}
+
 export function updateChemistryStore<T>(change: (data: ChemStoreData) => T): Promise<T> {
-  const run = chain.then(() => {
-    const data = readStore();
+  const run = chain.then(async () => {
+    const data = await hydrateStore();
     const result = change(data);
     memoryStore = data;
     try {
-      writeStore(data);
+      writeLocalStore(data);
     } catch {
-      // The host disk can be read-only. This process still keeps the classroom data.
+      // The host disk can be read-only. Durable mode still writes to Supabase.
+    }
+    if (chemistryDurableConfigured()) {
+      const saved = await saveDurableClassroomStore(data);
+      if (!saved.ok && !saved.skipped) {
+        throw new ChemistryStoreError(saved.error || "The classroom store could not be saved.");
+      }
     }
     return result;
   });

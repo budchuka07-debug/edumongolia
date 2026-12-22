@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   if (action === "start") {
     const assignmentId = String(body.assignmentId ?? "");
-    const store = readChemistryStore();
+    const store = await readChemistryStore();
     const assignment = store.assignments.find((item) => item.id === assignmentId && item.status === "published");
     if (!assignment) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
     if (!studentCanSeeAssignment(assignment, account, store.enrollments ?? [])) {
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     const submissionId = String(body.submissionId ?? "");
     const questionId = String(body.questionId ?? "");
     const value = (body.value ?? {}) as ChemAnswerValue;
-    const store = readChemistryStore();
+    const store = await readChemistryStore();
     const submission = store.submissions.find((item) => item.id === submissionId && item.studentId === account.id);
     if (!submission || submission.mode !== "practice" || submission.submittedAt) {
       return NextResponse.json({ ok: false, error: "closed" }, { status: 400 });
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
   if (action === "submit") {
     const submissionId = String(body.submissionId ?? "");
     const answers = (body.answers ?? {}) as Record<string, ChemAnswerValue>;
-    const store = readChemistryStore();
+    const store = await readChemistryStore();
     const submission = store.submissions.find((item) => item.id === submissionId && item.studentId === account.id);
     if (!submission) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
     if (submission.submittedAt) return NextResponse.json({ ok: false, error: "already" }, { status: 400 });

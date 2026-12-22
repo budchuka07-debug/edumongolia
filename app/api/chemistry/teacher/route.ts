@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { googleFormDeskSettings, parseGoogleFormSettings, readGoogleFormConfig, sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
+import { chemistryDurableStatus } from "@/lib/chemistry/durable";
 import { chemistryStorageStatus, lessonFileLinks, recordLessonLinksInSupabase } from "@/lib/chemistry/storage";
+import { ChemistryStoreError } from "@/lib/chemistry/store";
 import { saveSchoolCode, schoolCodeConfigured } from "@/lib/chemistry/school";
 import { resolveStudentIds, teacherCanUseCourse, teacherCanUseTopic, teacherOwns } from "@/lib/chemistry/ownership";
 import { parseLessonVideo } from "@/lib/chemistry/video";
@@ -29,7 +31,7 @@ async function teacherAccount() {
 export async function GET(request: Request) {
   const account = await teacherAccount();
   if (!account) return NextResponse.json({ ok: false, error: "teacher" }, { status: 401 });
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
   const url = new URL(request.url);
   const grade = url.searchParams.get("grade");
   const subject = url.searchParams.get("subject");
@@ -89,7 +91,8 @@ export async function GET(request: Request) {
       }),
     googleForm: googleFormDeskSettings(store.googleForm),
     storage: chemistryStorageStatus(),
-    schoolCodeSet: schoolCodeConfigured(),
+    durable: chemistryDurableStatus(),
+    schoolCodeSet: await schoolCodeConfigured(),
     otherSchoolsPay: store.otherSchoolsPay === true,
     paymentConnected: false,
   });
@@ -98,6 +101,17 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const account = await teacherAccount();
   if (!account) return NextResponse.json({ ok: false, error: "teacher" }, { status: 401 });
+  try {
+    return await saveTeacherAction(request, account);
+  } catch (error) {
+    if (error instanceof ChemistryStoreError) {
+      return NextResponse.json({ ok: false, error: "store", detail: error.message }, { status: 503 });
+    }
+    throw error;
+  }
+}
+
+async function saveTeacherAction(request: Request, account: NonNullable<Awaited<ReturnType<typeof teacherAccount>>>) {
   const body = await request.json().catch(() => ({}));
   const action = String(body.action ?? "");
 
@@ -366,7 +380,7 @@ export async function POST(request: Request) {
     });
     if (!updated) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
     if (updated.mode === "test") {
-      const store = readChemistryStore();
+      const store = await readChemistryStore();
       const student = store.accounts.find((item) => item.id === updated.studentId);
       const assignment = store.assignments.find((item) => item.id === updated.assignmentId);
       if (student && assignment) {

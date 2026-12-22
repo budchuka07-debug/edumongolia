@@ -13,20 +13,21 @@ export async function currentReaderId() {
   return isReaderId(readerId) ? readerId : null;
 }
 
-export function lessonNeedsPaidAccess(lesson: ChemLesson) {
+export async function lessonNeedsPaidAccess(lesson: ChemLesson) {
   if (lesson.access === "paid") return true;
-  return readChemistryStore().otherSchoolsPay === true;
+  return (await readChemistryStore()).otherSchoolsPay === true;
 }
 
-export function lessonIsOpen(
+export async function lessonIsOpen(
   lesson: ChemLesson,
   account: PublicAccount | null,
   readerId: string | null,
   schoolAccess = false,
 ) {
   if (account?.role === "teacher") return !lesson.createdBy || lesson.createdBy === account.id;
-  if (!studentCanSeeLesson(lesson, account, readChemistryStore().enrollments ?? [])) return false;
-  if (!lessonNeedsPaidAccess(lesson)) return true;
+  const store = await readChemistryStore();
+  if (!studentCanSeeLesson(lesson, account, store.enrollments ?? [])) return false;
+  if (!(await lessonNeedsPaidAccess(lesson))) return true;
   if (schoolAccess) return true;
   if (!readerId) return false;
   return Boolean(findEntitlement(readerId, productKey("lesson", lesson.id)));
