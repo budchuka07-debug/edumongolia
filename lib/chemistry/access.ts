@@ -3,6 +3,7 @@ import { findEntitlement } from "@/lib/payments/store";
 import { isReaderId, READER_COOKIE } from "@/lib/payments/reader";
 import { productKey } from "@/lib/payments/pricing";
 import { publicFileLinks } from "./storage";
+import { studentCanSeeLesson } from "./ownership";
 import { readChemistryStore } from "./store";
 import type { ChemLesson, PublicAccount } from "./types";
 
@@ -23,7 +24,8 @@ export function lessonIsOpen(
   readerId: string | null,
   schoolAccess = false,
 ) {
-  if (account?.role === "teacher" && (!lesson.createdBy || lesson.createdBy === account.id)) return true;
+  if (account?.role === "teacher") return !lesson.createdBy || lesson.createdBy === account.id;
+  if (!studentCanSeeLesson(lesson, account, readChemistryStore().enrollments ?? [])) return false;
   if (!lessonNeedsPaidAccess(lesson)) return true;
   if (schoolAccess) return true;
   if (!readerId) return false;
@@ -38,6 +40,7 @@ export function publicLesson(lesson: ChemLesson) {
       storedName: image.storedName,
     })),
     fileLinks: publicFileLinks(lesson.fileLinks),
+    assignedStudentIds: null,
     locked: false,
   };
 }
@@ -56,6 +59,9 @@ export function lockedLesson(lesson: ChemLesson) {
     slides: null,
     images: null,
     fileLinks: null,
+    videoUrl: null,
+    videoEmbedUrl: null,
+    assignedStudentIds: null,
     locked: true,
   };
 }

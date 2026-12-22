@@ -100,6 +100,9 @@ export type ChemLesson = {
   slides?: ChemLessonSlides | null;
   images?: ChemLessonImage[] | null;
   fileLinks?: ChemLessonFileLink[] | null;
+  videoUrl?: string | null;
+  videoEmbedUrl?: string | null;
+  assignedStudentIds?: string[] | null;
 };
 
 export type ChemSchoolAccess = {
@@ -161,7 +164,14 @@ export type ChemAssignment = {
   randomize: boolean;
   status: ChemAssignmentStatus;
   createdBy: string | null;
+  assignedStudentIds?: string[] | null;
   updatedAt: string;
+};
+
+export type ChemEnrollment = {
+  teacherId: string;
+  studentId: string;
+  createdAt: string;
 };
 
 export type ChemAnswerValue = {
@@ -238,6 +248,7 @@ export type ChemStoreData = {
   schoolAccess: ChemSchoolAccess | null;
   schoolSessions: ChemSchoolSession[];
   otherSchoolsPay: boolean;
+  enrollments: ChemEnrollment[];
 };
 
 export type PublicQuestion = {

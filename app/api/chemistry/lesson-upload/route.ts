@@ -18,6 +18,7 @@ import {
   recordLessonLinksInSupabase,
   uploadLessonFileOutsideSupabase,
 } from "@/lib/chemistry/storage";
+import { teacherCanUseTopic } from "@/lib/chemistry/ownership";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 import type { ChemLessonImage } from "@/lib/chemistry/types";
 
@@ -50,9 +51,9 @@ export async function POST(request: Request) {
 
   const store = readChemistryStore();
   const topic = store.topics.find((item) => item.id === topicId);
-  if (!topic) return NextResponse.json({ ok: false, error: "topic" }, { status: 400 });
   const existing = store.lessons.find((item) => item.topicId === topicId && item.createdBy === account.id);
   if (!existing) return NextResponse.json({ ok: false, error: "lesson" }, { status: 400 });
+  if (!teacherCanUseTopic(topic, account.id, true)) return NextResponse.json({ ok: false, error: "topic" }, { status: 400 });
 
   let slides = existing.slides ?? null;
   const images: ChemLessonImage[] = [...(existing.images ?? [])];

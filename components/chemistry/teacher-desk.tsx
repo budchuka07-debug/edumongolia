@@ -39,6 +39,7 @@ type Desk = {
   };
   schoolCodeSet?: boolean;
   otherSchoolsPay?: boolean;
+  students?: Array<{ id: string; email: string; name: string }>;
 };
 
 export function ChemistryTeacherDesk() {
@@ -81,6 +82,9 @@ export function ChemistryTeacherDesk() {
   const [formMessage, setFormMessage] = useState("");
   const [schoolCode, setSchoolCode] = useState("");
   const [schoolMessage, setSchoolMessage] = useState("");
+  const [lessonVideo, setLessonVideo] = useState("");
+  const [studentEmail, setStudentEmail] = useState("");
+  const [enrollMessage, setEnrollMessage] = useState("");
 
   async function load() {
     const params = new URLSearchParams({ grade, subject: "chemistry" });
@@ -196,6 +200,26 @@ export function ChemistryTeacherDesk() {
         </label>
         {desk.otherSchoolsPay ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.otherSchoolsPayOn}</p> : null}
         <form
+          className="mt-4 space-y-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const saved = await fetch("/api/chemistry/teacher", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "enroll", email: studentEmail }),
+            });
+            setEnrollMessage(saved.ok ? t.saved : t.enrollStudent);
+            setStudentEmail("");
+            await load();
+          }}
+        >
+          <h3 className="font-heading text-lg font-semibold">{t.enrollStudent}</h3>
+          <input className={field} value={studentEmail} onChange={(event) => setStudentEmail(event.target.value)} placeholder="student@example.com" />
+          <Button type="submit">{t.enrollSave}</Button>
+          {enrollMessage ? <p className="text-sm">{enrollMessage}</p> : null}
+          <p className="text-sm text-muted-foreground">{t.enrolledStudents}: {(desk.students ?? []).map((item) => item.email).join(", ") || "—"}</p>
+        </form>
+        <form
           className="mt-4 grid gap-3 sm:grid-cols-2"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -244,6 +268,7 @@ export function ChemistryTeacherDesk() {
 
       <section className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
         <h2 className="font-heading text-xl font-semibold">{t.teacherLessons}</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.ownMaterials}</p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.lessonWorking}</p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {desk.storage?.configured ? t.lessonStorageReady : t.lessonStorageMissing}
@@ -268,6 +293,7 @@ export function ChemistryTeacherDesk() {
                 access: lessonAccess,
                 slidesPending: lessonFiles.length > 0,
                 filesPending: lessonFiles.length > 0,
+                videoUrl: lessonVideo,
               }),
             });
             if (saved.ok && lessonFiles.length && topicId) {
@@ -285,6 +311,7 @@ export function ChemistryTeacherDesk() {
             setLessonBodyEn("");
             setLessonBodyMn("");
             setLessonFiles([]);
+            setLessonVideo("");
             setLessonFileKey((current) => current + 1);
             await load();
           }}
@@ -306,6 +333,9 @@ export function ChemistryTeacherDesk() {
               multiple
               onChange={(event) => setLessonFiles(Array.from(event.target.files ?? []))}
             />
+          </label>
+          <label className="block text-sm">{t.lessonVideo}
+            <input className={field} value={lessonVideo} onChange={(event) => setLessonVideo(event.target.value)} placeholder="https://" />
           </label>
           <label className="text-sm">{t.access}
             <select className={field} value={lessonAccess} onChange={(event) => setLessonAccess(event.target.value as ChemLessonAccess)}>

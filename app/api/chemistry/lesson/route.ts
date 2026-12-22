@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { currentReaderId, lessonIsOpen, lockedLesson, publicLesson } from "@/lib/chemistry/access";
 import { currentSchoolAccess } from "@/lib/chemistry/school";
+import { studentCanSeeAssignment, studentCanSeeLesson } from "@/lib/chemistry/ownership";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 
 export async function GET(request: Request) {
@@ -10,15 +11,18 @@ export async function GET(request: Request) {
   const lesson = store.lessons.find((item) => item.slug === slug && item.published);
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
   const account = await currentChemistryAccount();
+  if (!studentCanSeeLesson(lesson, account, store.enrollments ?? [])) {
+    return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+  }
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
   const open = lessonIsOpen(lesson, account, readerId, schoolAccess);
   const topic = store.topics.find((item) => item.id === lesson.topicId) ?? null;
   const practice = store.assignments.find(
-    (item) => item.status === "published" && item.kind === "practice" && item.topicId === lesson.topicId,
+    (item) => item.status === "published" && item.kind === "practice" && item.topicId === lesson.topicId && studentCanSeeAssignment(item, account, store.enrollments ?? []),
   );
   const test = store.assignments.find(
-    (item) => item.status === "published" && item.kind === "topic_test" && item.topicId === lesson.topicId,
+    (item) => item.status === "published" && item.kind === "topic_test" && item.topicId === lesson.topicId && studentCanSeeAssignment(item, account, store.enrollments ?? []),
   );
   return NextResponse.json({
     ok: true,
@@ -42,6 +46,9 @@ export async function POST(request: Request) {
   const store = readChemistryStore();
   const lesson = store.lessons.find((item) => item.id === lessonId && item.published);
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+  if (!studentCanSeeLesson(lesson, account, store.enrollments ?? [])) {
+    return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+  }
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
   if (!lessonIsOpen(lesson, account, readerId, schoolAccess)) {

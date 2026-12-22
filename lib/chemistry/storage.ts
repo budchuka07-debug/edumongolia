@@ -145,6 +145,7 @@ export async function recordLessonLinksInSupabase(lesson: ChemLesson) {
     title_mn: lesson.title.mn,
     access: lesson.access,
     published: lesson.published,
+    video_url: lesson.videoUrl ?? null,
     updated_at: new Date().toISOString(),
   });
   if (record.error) return { ok: false as const, skipped: false as const, error: record.error.message };

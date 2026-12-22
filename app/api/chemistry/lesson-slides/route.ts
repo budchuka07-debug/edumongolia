@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { currentReaderId, lessonIsOpen } from "@/lib/chemistry/access";
 import { currentSchoolAccess } from "@/lib/chemistry/school";
+import { studentCanSeeLesson } from "@/lib/chemistry/ownership";
 import { lessonImagePath, slideFilePath } from "@/lib/chemistry/slides";
 import { downloadExternalLessonFile } from "@/lib/chemistry/storage";
 import { readChemistryStore } from "@/lib/chemistry/store";
@@ -30,6 +31,9 @@ export async function GET(request: Request) {
   if (!lesson) return new Response("Not found", { status: 404 });
 
   const account = await currentChemistryAccount();
+  if (!studentCanSeeLesson(lesson, account, store.enrollments ?? [])) {
+    return new Response("Not found", { status: 404 });
+  }
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
   if (!lessonIsOpen(lesson, account, readerId, schoolAccess)) {

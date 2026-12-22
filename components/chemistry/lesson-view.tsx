@@ -84,6 +84,15 @@ export function ChemistryLessonView({ slug }: { slug: string }) {
           {paragraph[locale] || paragraph.en}
         </p>
       ))}
+      {!locked && lesson.videoEmbedUrl ? (
+        <iframe
+          title={lesson.title[locale]}
+          src={lesson.videoEmbedUrl}
+          className="aspect-video w-full rounded-xl bg-muted"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      ) : null}
       {!locked && lesson.images?.length ? (
         <section className="space-y-4">
           {lesson.images.map((image, index) => (

@@ -4,6 +4,7 @@ import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
 import { gradeAttempt, gradeOne } from "@/lib/chemistry/grade";
 import { toPublicQuestion } from "@/lib/chemistry/public";
+import { studentCanSeeAssignment } from "@/lib/chemistry/ownership";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 import type { ChemAnswerValue, ChemQuestion } from "@/lib/chemistry/types";
 
@@ -35,6 +36,9 @@ export async function POST(request: Request) {
     const store = readChemistryStore();
     const assignment = store.assignments.find((item) => item.id === assignmentId && item.status === "published");
     if (!assignment) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+    if (!studentCanSeeAssignment(assignment, account, store.enrollments ?? [])) {
+      return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+    }
     const mode = assignment.kind === "practice" ? "practice" as const : "test" as const;
     const ids = assignment.randomize && mode === "test" ? shuffle(assignment.questionIds) : assignment.questionIds;
     const questions = questionsFor(ids, store.questions).map((question) => {
@@ -96,6 +100,10 @@ export async function POST(request: Request) {
     if (!submission || submission.mode !== "practice" || submission.submittedAt) {
       return NextResponse.json({ ok: false, error: "closed" }, { status: 400 });
     }
+    const assignment = store.assignments.find((item) => item.id === submission.assignmentId);
+    if (!assignment || !studentCanSeeAssignment(assignment, account, store.enrollments ?? [])) {
+      return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+    }
     const question = store.questions.find((item) => item.id === questionId);
     if (!question) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
     const marked = gradeOne(question, value);
@@ -135,6 +143,9 @@ export async function POST(request: Request) {
     if (submission.submittedAt) return NextResponse.json({ ok: false, error: "already" }, { status: 400 });
     const assignment = store.assignments.find((item) => item.id === submission.assignmentId);
     if (!assignment) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+    if (!studentCanSeeAssignment(assignment, account, store.enrollments ?? [])) {
+      return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
+    }
     const questions = questionsFor(assignment.questionIds, store.questions);
     const graded = gradeAttempt(questions, answers);
 

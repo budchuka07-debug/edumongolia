@@ -4,6 +4,8 @@ import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { googleFormDeskSettings, parseGoogleFormSettings, readGoogleFormConfig, sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
 import { chemistryStorageStatus, lessonFileLinks, recordLessonLinksInSupabase } from "@/lib/chemistry/storage";
 import { saveSchoolCode, schoolCodeConfigured } from "@/lib/chemistry/school";
+import { resolveStudentIds, teacherCanUseCourse, teacherCanUseTopic, teacherOwns } from "@/lib/chemistry/ownership";
+import { parseLessonVideo } from "@/lib/chemistry/video";
 import { applyTeacherMark, rescore } from "@/lib/chemistry/grade";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 import type {
@@ -45,12 +47,16 @@ export async function GET(request: Request) {
     if (type && item.type !== type) return false;
     if (bank && item.bank !== bank) return false;
     if (courseId && item.courseId !== courseId) return false;
-    if (item.createdBy && item.createdBy !== account.id) return false;
+    if (!teacherOwns(item.createdBy, account.id)) return false;
     return true;
   });
 
   const submissions = store.submissions
     .filter((item) => item.submittedAt)
+    .filter((item) => {
+      const assignment = store.assignments.find((entry) => entry.id === item.assignmentId);
+      return teacherOwns(assignment?.createdBy, account.id);
+    })
     .map((item) => {
       const student = store.accounts.find((entry) => entry.id === item.studentId);
       const assignment = store.assignments.find((entry) => entry.id === item.assignmentId);
@@ -70,11 +76,17 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     courses: store.courses.filter((item) => !item.createdBy || item.createdBy === account.id),
-    topics: store.topics,
-    lessons: store.lessons.filter((item) => !item.createdBy || item.createdBy === account.id),
+    topics: store.topics.filter((item) => teacherOwns(item.createdBy, account.id)),
+    lessons: store.lessons.filter((item) => teacherOwns(item.createdBy, account.id)),
     questions,
-    assignments: store.assignments.filter((item) => !item.createdBy || item.createdBy === account.id),
+    assignments: store.assignments.filter((item) => teacherOwns(item.createdBy, account.id)),
     submissions,
+    students: store.enrollments
+      .filter((item) => item.teacherId === account.id)
+      .map((item) => {
+        const student = store.accounts.find((entry) => entry.id === item.studentId);
+        return { id: item.studentId, email: student?.email ?? "", name: student?.name ?? "" };
+      }),
     googleForm: googleFormDeskSettings(store.googleForm),
     storage: chemistryStorageStatus(),
     schoolCodeSet: schoolCodeConfigured(),
@@ -120,9 +132,12 @@ export async function POST(request: Request) {
     if (!titleEn) return NextResponse.json({ ok: false, error: "title" }, { status: 400 });
     const slug = titleEn.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `topic-${Date.now()}`;
     const topic = await updateChemistryStore((store) => {
+      const courseId = String(body.courseId ?? CHEM_COURSE_ID);
+      const course = store.courses.find((item) => item.id === courseId);
+      if (!course || !teacherCanUseCourse(course.createdBy, account.id)) return null;
       const created: ChemTopic = {
         id: `topic-${randomBytes(6).toString("hex")}`,
-        courseId: String(body.courseId ?? CHEM_COURSE_ID),
+        courseId,
         slug,
         title: { mn: titleMn, en: titleEn },
         summary: {
@@ -136,6 +151,7 @@ export async function POST(request: Request) {
       store.topics.push(created);
       return created;
     });
+    if (!topic) return NextResponse.json({ ok: false, error: "course" }, { status: 400 });
     return NextResponse.json({ ok: true, topic });
   }
 
@@ -153,6 +169,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, otherSchoolsPay });
   }
 
+  if (action === "enroll") {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const enrolled = await updateChemistryStore((store) => {
+      const student = store.accounts.find((item) => item.email === email && item.role === "student");
+      if (!student) return null;
+      if (!store.enrollments.some((item) => item.teacherId === account.id && item.studentId === student.id)) {
+        store.enrollments.push({ teacherId: account.id, studentId: student.id, createdAt: new Date().toISOString() });
+      }
+      return { id: student.id, email: student.email, name: student.name };
+    });
+    if (!enrolled) return NextResponse.json({ ok: false, error: "student" }, { status: 400 });
+    return NextResponse.json({ ok: true, student: enrolled });
+  }
+
   if (action === "lesson") {
     const topicId = String(body.topicId ?? "");
     const titleEn = String(body.titleEn ?? "").trim();
@@ -160,13 +190,15 @@ export async function POST(request: Request) {
     const bodyEn = String(body.bodyEn ?? "").trim();
     const bodyMn = String(body.bodyMn ?? "").trim() || bodyEn;
     const filesPending = body.slidesPending === true || body.filesPending === true;
+    const video = parseLessonVideo(String(body.videoUrl ?? ""));
+    if (String(body.videoUrl ?? "").trim() && !video) return NextResponse.json({ ok: false, error: "video" }, { status: 400 });
     if (!topicId || !titleEn) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
     const saved = await updateChemistryStore((store) => {
       const topic = store.topics.find((item) => item.id === topicId);
-      if (!topic) return null;
-      const slugBase = topic.slug || titleEn.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const existing = store.lessons.find((item) => item.topicId === topicId && item.createdBy === account.id);
-      if (!bodyEn && !filesPending && !existing?.slides && !(existing?.images && existing.images.length)) return null;
+      if (!topic || !teacherCanUseTopic(topic, account.id, Boolean(existing))) return null;
+      const slugBase = topic.slug || titleEn.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      if (!bodyEn && !filesPending && !video && !existing?.slides && !(existing?.images && existing.images.length) && !existing?.videoUrl) return null;
       const paragraphsEn = bodyEn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const paragraphsMn = bodyMn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const access: ChemLessonAccess = body.access === "paid" ? "paid" : "free";
@@ -183,6 +215,11 @@ export async function POST(request: Request) {
         slides: existing?.slides ?? null,
         images: existing?.images ?? null,
         fileLinks: existing?.fileLinks ?? null,
+        videoUrl: video?.videoUrl ?? existing?.videoUrl ?? null,
+        videoEmbedUrl: video?.videoEmbedUrl ?? existing?.videoEmbedUrl ?? null,
+        assignedStudentIds: Array.isArray(body.studentEmails)
+          ? resolveStudentIds(body.studentEmails, store.accounts)
+          : (existing?.assignedStudentIds ?? []),
       };
       lesson.fileLinks = lessonFileLinks(lesson);
       if (existing) Object.assign(existing, lesson);
@@ -198,7 +235,9 @@ export async function POST(request: Request) {
     const saved = await updateChemistryStore((store) => {
       const id = String(body.id ?? "") || `q-${randomBytes(6).toString("hex")}`;
       const existing = store.questions.find((item) => item.id === id);
-      if (existing?.createdBy && existing.createdBy !== account.id) return null;
+      if (existing && !teacherOwns(existing.createdBy, account.id)) return null;
+      const topic = store.topics.find((item) => item.id === String(body.topicId ?? ""));
+      if (!teacherCanUseTopic(topic, account.id, Boolean(existing && teacherOwns(existing.createdBy, account.id)))) return null;
       const bank: ChemExamBank =
         body.bank === "international" || body.bank === "eesh_variant" ? body.bank : "classroom";
       const question: ChemQuestion = {
@@ -244,9 +283,10 @@ export async function POST(request: Request) {
     const removed = await updateChemistryStore((store) => {
       const question = store.questions.find((item) => item.id === id);
       if (!question) return false;
-      if (question.createdBy && question.createdBy !== account.id) return false;
+      if (!teacherOwns(question.createdBy, account.id)) return false;
       store.questions = store.questions.filter((item) => item.id !== id);
       for (const assignment of store.assignments) {
+        if (!teacherOwns(assignment.createdBy, account.id)) continue;
         assignment.questionIds = assignment.questionIds.filter((item) => item !== id);
       }
       return true;
@@ -258,7 +298,10 @@ export async function POST(request: Request) {
     const saved = await updateChemistryStore((store) => {
       const id = String(body.id ?? "") || `asg-${randomBytes(6).toString("hex")}`;
       const existing = store.assignments.find((item) => item.id === id);
-      if (existing?.createdBy && existing.createdBy !== account.id) return null;
+      if (existing && !teacherOwns(existing.createdBy, account.id)) return null;
+      const questionIds: string[] = Array.isArray(body.questionIds) ? body.questionIds.map(String) : [];
+      if (questionIds.some((questionId) => !teacherOwns(store.questions.find((item) => item.id === questionId)?.createdBy, account.id))) return null;
+      if (body.topicId && !teacherCanUseTopic(store.topics.find((item) => item.id === String(body.topicId)), account.id, Boolean(existing))) return null;
       const bank: ChemExamBank =
         body.bank === "international" || body.bank === "eesh_variant" ? body.bank : "classroom";
       const assignment: ChemAssignment = {
@@ -268,11 +311,14 @@ export async function POST(request: Request) {
         title: String(body.title ?? "").trim(),
         kind: body.kind === "practice" || body.kind === "final" ? body.kind : "topic_test",
         topicId: body.topicId ? String(body.topicId) : null,
-        questionIds: Array.isArray(body.questionIds) ? body.questionIds.map(String) : [],
+        questionIds,
         timeLimitSec: body.timeLimitSec ? Number(body.timeLimitSec) : null,
         randomize: Boolean(body.randomize),
         status: body.status === "published" ? "published" : "draft",
         createdBy: existing?.createdBy ?? account.id,
+        assignedStudentIds: Array.isArray(body.studentEmails)
+          ? resolveStudentIds(body.studentEmails, store.accounts)
+          : (existing?.assignedStudentIds ?? []),
         updatedAt: new Date().toISOString(),
       };
       if (!assignment.title || assignment.questionIds.length === 0) return null;
@@ -306,7 +352,8 @@ export async function POST(request: Request) {
     const updated = await updateChemistryStore((store) => {
       const submission = store.submissions.find((item) => item.id === submissionId && item.submittedAt);
       const question = store.questions.find((item) => item.id === questionId);
-      if (!submission || !question) return null;
+      const assignment = store.assignments.find((item) => item.id === submission?.assignmentId);
+      if (!submission || !question || !teacherOwns(assignment?.createdBy, account.id)) return null;
       submission.marked = submission.marked.map((item) =>
         item.questionId === questionId ? applyTeacherMark(question, item, decision) : item,
       );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { buildErrorAnalysis, correctAnswerText, formatAnswer } from "@/lib/chemistry/review";
+import { teacherOwns } from "@/lib/chemistry/ownership";
 import { readChemistryStore } from "@/lib/chemistry/store";
 
 export async function GET(request: Request) {
@@ -36,8 +37,8 @@ export async function GET(request: Request) {
   }
   if (account.role === "teacher") {
     const assignment = store.assignments.find((item) => item.id === submission.assignmentId);
-    if (assignment?.createdBy && assignment.createdBy !== account.id && submission.studentId !== account.id) {
-      // Teachers can review classroom submissions for this module.
+    if (!teacherOwns(assignment?.createdBy, account.id)) {
+      return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
     }
   }
 

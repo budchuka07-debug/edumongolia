@@ -25,6 +25,7 @@ function readStore(): ChemStoreData {
       schoolAccess: parsed.schoolAccess ?? null,
       schoolSessions: Array.isArray(parsed.schoolSessions) ? parsed.schoolSessions : [],
       otherSchoolsPay: parsed.otherSchoolsPay === true,
+      enrollments: Array.isArray(parsed.enrollments) ? parsed.enrollments : [],
     });
   } catch {
     return memoryStore ?? emptyStore();

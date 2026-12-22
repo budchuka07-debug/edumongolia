@@ -11,6 +11,7 @@ create table if not exists public.chemistry_lesson_records (
   title_mn text not null,
   access text not null check (access in ('free', 'paid')),
   published boolean not null default false,
+  video_url text,
   updated_at timestamptz not null default now()
 );
 
