@@ -22,10 +22,6 @@ function lesson(
 export const seedLessons: ChemLesson[] = [
   lesson("materials-properties", "Материалын шинж чанар", "Properties of materials", [
     [
-      "Энэ хичээл EduMongolia-ийн 6-р ангийн химийн ажлын бүтэц. Cambridge-ийн албан ёсны syllabus биш.",
-      "This lesson is part of the EduMongolia Grade 6 chemistry working structure. It is not an official Cambridge syllabus.",
-    ],
-    [
       "Шинж чанар гэдэг нь ажиглаж, хэмжиж болох шинж. Өнгө, хатуулаг, melting point, boiling point нь шинж чанар.",
       "A property is a characteristic we can observe or measure. Colour, hardness, melting point and boiling point are properties.",
     ],
@@ -43,10 +39,6 @@ export const seedLessons: ChemLesson[] = [
     ],
   ]),
   lesson("solids-liquids-gases", "Хатуу, шингэн, хий", "Solids, liquids and gases", [
-    [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge хичээл биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge lesson.",
-    ],
     [
       "Хатуу бодис өөрийн хэлбэрээ хадгална. Шингэн савны хэлбэрийг авна, гэхдээ эзэлхүүнээ хадгална. Хий байгаа орон зайгаа дүүргэнэ.",
       "A solid keeps its own shape. A liquid takes the shape of the container, but it keeps its volume. A gas fills the space it is in.",
@@ -66,10 +58,6 @@ export const seedLessons: ChemLesson[] = [
   ]),
   lesson("changes-of-state", "Төлөв өөрчлөгдөх", "Changes of state", [
     [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge зорилт биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge objective.",
-    ],
-    [
       "Melting, freezing, boiling, evaporation, condensation нь төлөвийн өөрчлөлт. Бодис өөрөө өөрчлөгдөхгүй. Мөс, шингэн ус, water vapour бүгд ус.",
       "Melting, freezing, boiling, evaporation and condensation are changes of state. The substance stays the same substance. Ice, liquid water and water vapour are all water.",
     ],
@@ -87,10 +75,6 @@ export const seedLessons: ChemLesson[] = [
     ],
   ]),
   lesson("reversible-irreversible", "Буцах ба үл буцах өөрчлөлт", "Reversible and irreversible changes", [
-    [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge жагсаалт биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge list.",
-    ],
     [
       "Буцах өөрчлөлтийг буцааж болно. Мөс хайлах нь буцна, учир нь ус дахин хөлдөнө. Бодис ус хэвээр.",
       "A reversible change can be undone. Melting ice is reversible because the water can freeze again. The substance is still water.",
@@ -132,10 +116,6 @@ export const seedLessons: ChemLesson[] = [
   ]),
   lesson("solutions-dissolving", "Уусмал ба уусах", "Solutions and dissolving", [
     [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge хичээл биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge lesson.",
-    ],
-    [
       "Хатуу бодис уусахад алга болоогүй, уусмалд хэвээр байна. Хатуу бодис бол solute. Шингэн бол solvent. Холимог бол solution.",
       "When a solid dissolves, it is still present in the solution. The solid is the solute. The liquid is the solvent. The mixture is the solution.",
     ],
@@ -153,10 +133,6 @@ export const seedLessons: ChemLesson[] = [
     ],
   ]),
   lesson("chemical-changes", "Химийн өөрчлөлт", "Chemical changes", [
-    [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge зорилт биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge objective.",
-    ],
     [
       "Химийн урвалд reactants гэж нэрлэгдэх бодисууд харилцан үйлчилж, products гэж нэрлэгдэх шинэ бодис үүснэ.",
       "In a chemical reaction, substances called reactants interact and new substances, called products, form.",
@@ -197,10 +173,6 @@ export const seedLessons: ChemLesson[] = [
     ],
   ]),
   lesson("everyday-materials", "Өдөр тутмын материал", "Everyday materials", [
-    [
-      "Энэ хичээл ажлын бүтэц. Албан ёсны Cambridge жагсаалт биш.",
-      "This lesson is a working classroom page. It is not an official Cambridge list.",
-    ],
     [
       "Материалыг шинж чанараар нь сонгоно. Тогооны ёроол дулаан дамжуулна. Бариул дулаан муу дамжуулна, ингэснээр барьж болно.",
       "We choose a material because of its properties. A cooking pan needs a base that conducts heat. The handle should not conduct heat well, so we can hold it.",

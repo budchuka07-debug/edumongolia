@@ -13,7 +13,7 @@ export function formatAnswer(question: ChemQuestion | undefined, value: ChemAnsw
   }
   if (value.order?.length) {
     return value.order
-      .map((id) => question.orderItems.find((item) => item.id === id)?.label ?? id)
+      .map((id) => question.orderItems.find((item) => String(item.id) === String(id))?.label ?? String(id))
       .join(", ");
   }
   return "";
@@ -28,7 +28,7 @@ export function correctAnswerText(question: ChemQuestion | undefined) {
   if (question.matchPairs.length) return question.matchPairs.map((pair) => `${pair.left} → ${pair.right}`).join("; ");
   if (question.correctOrder.length) {
     return question.correctOrder
-      .map((id) => question.orderItems.find((item) => item.id === id)?.label ?? id)
+      .map((id) => question.orderItems.find((item) => String(item.id) === String(id))?.label ?? String(id))
       .join(", ");
   }
   return "";

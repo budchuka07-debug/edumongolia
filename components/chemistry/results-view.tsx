@@ -31,6 +31,7 @@ type ReviewItem = {
   matchPairs: Array<{ left: string; right: string }>;
   correctOrder: string[];
   options: Array<{ id: string; label: string }>;
+  orderItems?: Array<{ id: string; label: string }>;
   yourAnswer?: string;
   correctAnswer?: string;
 };
@@ -39,7 +40,11 @@ function answerText(item: ReviewItem) {
   if (item.value.optionId) return item.options.find((option) => option.id === item.value.optionId)?.label ?? item.value.optionId;
   if (item.value.text) return item.value.text;
   if (item.value.matches) return Object.entries(item.value.matches).map(([left, right]) => `${left} → ${right}`).join("; ");
-  if (item.value.order) return item.value.order.join(", ");
+  if (item.value.order) {
+    return item.value.order
+      .map((id) => item.orderItems?.find((entry) => String(entry.id) === String(id))?.label ?? id)
+      .join(", ");
+  }
   return "—";
 }
 

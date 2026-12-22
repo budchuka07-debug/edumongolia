@@ -50,7 +50,7 @@ export function ChemistryShell({ children }: { children: React.ReactNode }) {
           </p>
         </div>
       </header>
-      <nav className="flex gap-2 overflow-x-auto pb-1">
+      <nav className="flex flex-wrap gap-2 pb-1">
         {links.map(([key, href]) => (
           <Link
             key={href}

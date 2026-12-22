@@ -485,6 +485,8 @@ export function mergeSeed(data: ChemStoreData): ChemStoreData {
       ...data.questions.map((question) => {
         const original = originalPaperQuestions.find((item) => item.id === question.id);
         if (original && !question.createdBy) return original;
+        const seed = seedQuestions.find((item) => item.id === question.id);
+        if (seed && !question.createdBy) return seed;
         return question;
       }),
       ...seedQuestions.filter((item) => !questionIds.has(item.id)),
@@ -494,6 +496,8 @@ export function mergeSeed(data: ChemStoreData): ChemStoreData {
       ...data.assignments.map((assignment) => {
         const original = originalPaperAssignments.find((item) => item.id === assignment.id);
         if (original && !assignment.createdBy) return original;
+        const seed = seedAssignments.find((item) => item.id === assignment.id);
+        if (seed && !assignment.createdBy) return seed;
         return assignment;
       }),
       ...seedAssignments.filter((item) => !assignmentIds.has(item.id)),

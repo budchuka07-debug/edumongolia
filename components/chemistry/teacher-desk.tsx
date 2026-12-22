@@ -459,7 +459,7 @@ export function ChemistryQuestionEditor({ id }: { id?: string }) {
       </div>
       <label className="block text-sm">{t.explanationEn}<textarea className="mt-1 min-h-20 w-full rounded-lg border px-3 py-2" value={question.explanationEn ?? ""} onChange={(event) => setQuestion({ ...question, explanationEn: event.target.value })} /></label>
       <label className="block text-sm">{t.explanationMn}<textarea className="mt-1 min-h-20 w-full rounded-lg border px-3 py-2" value={question.explanationMn ?? ""} onChange={(event) => setQuestion({ ...question, explanationMn: event.target.value })} /></label>
-      <Button type="submit">{t.saved}</Button>
+      <Button type="submit">{t.save}</Button>
       {message ? <p className="text-sm">{message}</p> : null}
     </form>
   );

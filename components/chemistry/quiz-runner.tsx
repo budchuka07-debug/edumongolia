@@ -149,8 +149,28 @@ export function ChemistryQuizRunner({ assignmentId }: { assignmentId: string }) 
         ) : (
           <Button type="button" onClick={submit}>{t.submit}</Button>
         )}
-        {mode === "practice" && index === questions.length - 1 ? (
-          <Button type="button" variant="outline" onClick={() => { setIndex(0); setAnswers({}); setChecked(null); }}>{t.retry}</Button>
+        {mode === "practice" && (checked || index === questions.length - 1) ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (index === questions.length - 1 && !checked) {
+                setIndex(0);
+                setAnswers({});
+                setChecked(null);
+                return;
+              }
+              if (!current) return;
+              setAnswers((existing) => {
+                const next = { ...existing };
+                delete next[current.id];
+                return next;
+              });
+              setChecked(null);
+            }}
+          >
+            {t.retry}
+          </Button>
         ) : null}
       </div>
     </div>

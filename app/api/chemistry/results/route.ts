@@ -60,6 +60,7 @@ export async function GET(request: Request) {
       matchPairs: question?.matchPairs ?? [],
       correctOrder: question?.correctOrder ?? [],
       options: question?.options ?? [],
+      orderItems: question?.orderItems ?? [],
       yourAnswer: formatAnswer(question, marked.value),
       correctAnswer: correctAnswerText(question),
     };
