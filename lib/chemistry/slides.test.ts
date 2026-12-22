@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
-import { detectSlideKind, extractPptxText, MAX_SLIDE_BYTES } from "./slides.ts";
+import { detectLessonImage, detectSlideKind, extractPptxText, MAX_IMAGE_BYTES, MAX_SLIDE_BYTES } from "./slides.ts";
+import { chemistryStorageStatus, classroomFileHref } from "./storage.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 assert.equal(MAX_SLIDE_BYTES, 20 * 1024 * 1024);
+assert.equal(MAX_IMAGE_BYTES, 5 * 1024 * 1024);
+assert.equal(detectLessonImage("board.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/png")?.extension, "png");
+assert.equal(detectLessonImage("board.jpg", Buffer.from([0xff, 0xd8, 0xff, 0x00]), "image/jpeg")?.extension, "jpg");
+assert.equal(detectLessonImage("board.webp", Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP")]), "image/webp")?.extension, "webp");
+assert.equal(detectLessonImage("board.png", Buffer.from("not-an-image"), "image/png"), null);
+assert.equal(classroomFileHref("changes-of-state", "image", 1), "/api/chemistry/lesson-slides?slug=changes-of-state&part=image&n=1");
+assert.equal(chemistryStorageStatus().configured, false);
+assert.equal(chemistryStorageStatus().fileHost, "local");
 assert.equal(detectSlideKind("notes.pptx", Buffer.from("PK\u0003\u0004rest")), "pptx");
 assert.equal(detectSlideKind("notes.ppt", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00])), "ppt");
 assert.equal(detectSlideKind("notes.pptx", Buffer.from("not-a-deck")), null);

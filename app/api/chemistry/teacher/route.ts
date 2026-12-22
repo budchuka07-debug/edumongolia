@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { googleFormDeskSettings, parseGoogleFormSettings, readGoogleFormConfig, sendChemistryResultToGoogleForm } from "@/lib/chemistry/google-form";
+import { chemistryStorageStatus, lessonFileLinks, recordLessonLinksInSupabase } from "@/lib/chemistry/storage";
+import { saveSchoolCode, schoolCodeConfigured } from "@/lib/chemistry/school";
 import { applyTeacherMark, rescore } from "@/lib/chemistry/grade";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 import type {
@@ -74,6 +76,10 @@ export async function GET(request: Request) {
     assignments: store.assignments.filter((item) => !item.createdBy || item.createdBy === account.id),
     submissions,
     googleForm: googleFormDeskSettings(store.googleForm),
+    storage: chemistryStorageStatus(),
+    schoolCodeSet: schoolCodeConfigured(),
+    otherSchoolsPay: store.otherSchoolsPay === true,
+    paymentConnected: false,
   });
 }
 
@@ -133,20 +139,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, topic });
   }
 
+  if (action === "school-code") {
+    const saved = await saveSchoolCode(String(body.code ?? ""));
+    if (!saved) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
+    return NextResponse.json({ ok: true, schoolCodeSet: true });
+  }
+
+  if (action === "other-schools-pay") {
+    const otherSchoolsPay = body.otherSchoolsPay === true;
+    await updateChemistryStore((store) => {
+      store.otherSchoolsPay = otherSchoolsPay;
+    });
+    return NextResponse.json({ ok: true, otherSchoolsPay });
+  }
+
   if (action === "lesson") {
     const topicId = String(body.topicId ?? "");
     const titleEn = String(body.titleEn ?? "").trim();
     const titleMn = String(body.titleMn ?? "").trim() || titleEn;
     const bodyEn = String(body.bodyEn ?? "").trim();
     const bodyMn = String(body.bodyMn ?? "").trim() || bodyEn;
-    const slidesPending = body.slidesPending === true;
+    const filesPending = body.slidesPending === true || body.filesPending === true;
     if (!topicId || !titleEn) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
     const saved = await updateChemistryStore((store) => {
       const topic = store.topics.find((item) => item.id === topicId);
       if (!topic) return null;
       const slugBase = topic.slug || titleEn.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const existing = store.lessons.find((item) => item.topicId === topicId && item.createdBy === account.id);
-      if (!bodyEn && !slidesPending && !existing?.slides) return null;
+      if (!bodyEn && !filesPending && !existing?.slides && !(existing?.images && existing.images.length)) return null;
       const paragraphsEn = bodyEn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const paragraphsMn = bodyMn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const access: ChemLessonAccess = body.access === "paid" ? "paid" : "free";
@@ -161,12 +181,16 @@ export async function POST(request: Request) {
         access,
         createdBy: account.id,
         slides: existing?.slides ?? null,
+        images: existing?.images ?? null,
+        fileLinks: existing?.fileLinks ?? null,
       };
+      lesson.fileLinks = lessonFileLinks(lesson);
       if (existing) Object.assign(existing, lesson);
       else store.lessons.push(lesson);
       return lesson;
     });
     if (!saved) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
+    await recordLessonLinksInSupabase(saved);
     return NextResponse.json({ ok: true, lesson: saved });
   }
 

@@ -4,7 +4,7 @@ This module lives at `/grade-6/cambridge-science/chemistry`. The classroom hub i
 
 ## Classroom architecture
 
-A teacher registers and manages their own courses. The seeded Grade 6 chemistry course stays available. Lessons are marked free or paid. Paid lessons stay closed unless an existing `edu_reader` entitlement for `lesson:<id>` is already on the payment ledger. This classroom does not create a checkout, a price, or a new payment provider. Real payment for these lessons is not connected.
+A teacher registers and manages their own courses. The seeded Grade 6 chemistry course stays available. Lessons are marked free or paid. The teacher can also turn on paid access for children from other schools. A child with the school code opens those lessons for free. The teacher saves the code on the chemistry teacher desk. The code is stored as a hash. It is not invented in this repository. Other children see paid access. The existing QPay checkout only opens catalog lessons from `lessonPreview`. Chemistry lesson IDs are not in that catalog, and no chemistry price was set, so QPay is not reused here and paid access stays closed. An existing `edu_reader` entitlement for `lesson:<id>` still opens a paid lesson.
 
 Exam banks can hold classroom tests, original practice papers, and EESH-style variants. The international-style bank holds two original Grade 6 chemistry practice papers, A and B. They are written in a similar style and level. They are not official Cambridge papers, past papers, or an endorsement. The EESH-style bank starts empty. Teachers can add their own items. Seeded classroom questions are labeled working samples.
 
@@ -49,11 +49,13 @@ The chemistry classroom sends test results to Bud's public Google Form from the 
 
 An entry ID may be `entry.123456789` or just `123456789`. Create one Google Form question for each field you want recorded. If the form is not configured, the test still saves in the app and the teacher desk says the form is missing. After a teacher marks a pending answer, the updated score is sent again when the form is configured.
 
-Each working topic has a lesson page. The lesson is classroom text for ages 10–12. It is not an official Cambridge objective. A teacher can also attach a PPT or PPTX file, up to 20 MB. The child lesson page shows the slide pictures when LibreOffice and pdftoppm can convert the file. If that conversion is not available, a PPTX lesson still shows the slide text. The original file is always offered as a download. After the lesson the child can open practice for that topic, then the topic test.
+Each working topic has a lesson page. The lesson is classroom text for ages 10–12. It is not an official Cambridge objective. A teacher can attach a PPT or PPTX file, up to 20 MB, and PNG, JPG, or WEBP pictures, up to 5 MB each. The teacher chooses the files on the lesson form and saves. The child lesson page shows the pictures, and the slide pictures when LibreOffice and pdftoppm can convert a deck. If that conversion is not available, a PPTX lesson still shows the slide text. The original deck is always offered as a download. After the lesson the child can open practice for that topic, then the topic test.
+
+Lesson files stay behind the classroom access check. A paid lesson does not give a public file URL. The file bytes stay outside Supabase, on the classroom server disk, or on Cloudinary when `EDU_CHEMISTRY_CLOUDINARY_CLOUD_NAME` and `EDU_CHEMISTRY_CLOUDINARY_UPLOAD_PRESET` are set. Supabase keeps the lesson record and the file links. When `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are both set, the server writes those links after `supabase/chemistry-lesson-links.sql` is applied. The service role key stays on the server. The intended project URL is `https://kzbnbgwnftycgxhkjzwk.supabase.co`. The keys are not in this repository. Until they are set, the classroom keeps the files and the links on the local server.
 
 ## Auth and data
 
-Existing `/join` email auth needs Supabase. This environment has no `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The chemistry classroom therefore keeps its own server register in `data/edu-chemistry.json` when Supabase is not configured. If those variables are set, sign-up and sign-in also call the existing Supabase auth actions.
+Existing `/join` email auth needs Supabase. This environment has no `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The chemistry classroom therefore keeps its own server register in `data/edu-chemistry.json` when Supabase is not configured. If those variables are set, sign-up and sign-in also call the existing Supabase auth actions. Lesson file links are separate: they use the project URL and `SUPABASE_SERVICE_ROLE_KEY`, and they do not switch the classroom sign-in by itself. The file bytes are not stored in Supabase.
 
 `supabase/grade6-chemistry.sql` reuses `profiles`, `user_roles`, and `subjects`. It is not applied from this app.
 

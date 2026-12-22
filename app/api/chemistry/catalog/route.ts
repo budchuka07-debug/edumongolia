@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
 import { currentReaderId, lessonIsOpen } from "@/lib/chemistry/access";
+import { currentSchoolAccess } from "@/lib/chemistry/school";
 import { readChemistryStore } from "@/lib/chemistry/store";
 
 export async function GET() {
   const account = await currentChemistryAccount();
   const readerId = await currentReaderId();
+  const schoolAccess = await currentSchoolAccess();
   const store = readChemistryStore();
   const progress = account
     ? store.progress.find((item) => item.studentId === account.id) ?? {
@@ -40,7 +42,7 @@ export async function GET() {
       slug: item.slug,
       title: item.title,
       access: item.access,
-      locked: !lessonIsOpen(item, account, readerId),
+      locked: !lessonIsOpen(item, account, readerId, schoolAccess),
     })),
     assignments: store.assignments
       .filter((item) => item.status === "published")
@@ -60,6 +62,7 @@ export async function GET() {
       eesh_variant: store.questions.filter((item) => item.bank === "eesh_variant").length,
     },
     paymentConnected: false,
+    schoolAccess,
     progress,
     submissions,
   });

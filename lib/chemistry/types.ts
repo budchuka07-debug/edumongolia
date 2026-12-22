@@ -1,5 +1,6 @@
 export const CHEM_BASE = "/grade-6/cambridge-science/chemistry";
 export const CHEM_SESSION_COOKIE = "edu_chem_session";
+export const CHEM_SCHOOL_COOKIE = "edu_chem_school";
 export const CHEM_GRADE = 6;
 export const CHEM_SUBJECT = "chemistry";
 
@@ -70,6 +71,22 @@ export type ChemLessonSlides = {
   textSlides: string[];
 };
 
+export type ChemLessonImage = {
+  originalName: string;
+  storedName: string;
+  host?: "local" | "cloudinary";
+  externalUrl?: string | null;
+};
+
+export type ChemLessonFileLink = {
+  kind: "original" | "slide" | "image";
+  storedName: string;
+  originalName: string;
+  href: string;
+  host: "local" | "cloudinary";
+  externalUrl: string | null;
+};
+
 export type ChemLesson = {
   id: string;
   courseId: string;
@@ -81,6 +98,18 @@ export type ChemLesson = {
   access: ChemLessonAccess;
   createdBy: string | null;
   slides?: ChemLessonSlides | null;
+  images?: ChemLessonImage[] | null;
+  fileLinks?: ChemLessonFileLink[] | null;
+};
+
+export type ChemSchoolAccess = {
+  salt: string;
+  codeHash: string;
+};
+
+export type ChemSchoolSession = {
+  id: string;
+  createdAt: string;
 };
 
 export type ChemOption = {
@@ -206,6 +235,9 @@ export type ChemStoreData = {
   submissions: ChemSubmission[];
   progress: ChemProgress[];
   googleForm: ChemGoogleFormSettings | null;
+  schoolAccess: ChemSchoolAccess | null;
+  schoolSessions: ChemSchoolSession[];
+  otherSchoolsPay: boolean;
 };
 
 export type PublicQuestion = {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentChemistryAccount } from "@/lib/chemistry/auth";
-import { currentReaderId, lessonIsOpen, lockedLesson } from "@/lib/chemistry/access";
+import { currentReaderId, lessonIsOpen, lockedLesson, publicLesson } from "@/lib/chemistry/access";
+import { currentSchoolAccess } from "@/lib/chemistry/school";
 import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store";
 
 export async function GET(request: Request) {
@@ -10,7 +11,8 @@ export async function GET(request: Request) {
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
   const account = await currentChemistryAccount();
   const readerId = await currentReaderId();
-  const open = lessonIsOpen(lesson, account, readerId);
+  const schoolAccess = await currentSchoolAccess();
+  const open = lessonIsOpen(lesson, account, readerId, schoolAccess);
   const topic = store.topics.find((item) => item.id === lesson.topicId) ?? null;
   const practice = store.assignments.find(
     (item) => item.status === "published" && item.kind === "practice" && item.topicId === lesson.topicId,
@@ -22,7 +24,8 @@ export async function GET(request: Request) {
     ok: true,
     locked: !open,
     paymentConnected: false,
-    lesson: open ? { ...lesson, locked: false } : lockedLesson(lesson),
+    lesson: open ? publicLesson(lesson) : lockedLesson(lesson),
+    schoolAccess,
     topic,
     practice: open && practice ? { id: practice.id, title: practice.title } : null,
     test: open && test ? { id: test.id, title: test.title } : null,
@@ -40,7 +43,8 @@ export async function POST(request: Request) {
   const lesson = store.lessons.find((item) => item.id === lessonId && item.published);
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
   const readerId = await currentReaderId();
-  if (!lessonIsOpen(lesson, account, readerId)) {
+  const schoolAccess = await currentSchoolAccess();
+  if (!lessonIsOpen(lesson, account, readerId, schoolAccess)) {
     return NextResponse.json({ ok: false, error: "paid" }, { status: 403 });
   }
   await updateChemistryStore((data) => {

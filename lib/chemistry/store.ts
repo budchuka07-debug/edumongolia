@@ -22,6 +22,9 @@ function readStore(): ChemStoreData {
       submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
       progress: Array.isArray(parsed.progress) ? parsed.progress : [],
       googleForm: parsed.googleForm ?? null,
+      schoolAccess: parsed.schoolAccess ?? null,
+      schoolSessions: Array.isArray(parsed.schoolSessions) ? parsed.schoolSessions : [],
+      otherSchoolsPay: parsed.otherSchoolsPay === true,
     });
   } catch {
     return memoryStore ?? emptyStore();

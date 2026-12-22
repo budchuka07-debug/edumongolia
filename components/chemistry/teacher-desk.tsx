@@ -32,6 +32,13 @@ type Desk = {
     formUrl?: string;
     entries?: Record<string, string>;
   };
+  storage?: {
+    configured: boolean;
+    projectUrlSet: boolean;
+    missing: string[];
+  };
+  schoolCodeSet?: boolean;
+  otherSchoolsPay?: boolean;
 };
 
 export function ChemistryTeacherDesk() {
@@ -50,8 +57,9 @@ export function ChemistryTeacherDesk() {
   const [lessonTitleMn, setLessonTitleMn] = useState("");
   const [lessonBodyEn, setLessonBodyEn] = useState("");
   const [lessonBodyMn, setLessonBodyMn] = useState("");
-  const [lessonFile, setLessonFile] = useState<File | null>(null);
+  const [lessonFiles, setLessonFiles] = useState<File[]>([]);
   const [lessonFileKey, setLessonFileKey] = useState(0);
+  const [lessonUploadError, setLessonUploadError] = useState("");
   const [lessonAccess, setLessonAccess] = useState<ChemLessonAccess>("free");
   const [courseTitleEn, setCourseTitleEn] = useState("");
   const [courseTitleMn, setCourseTitleMn] = useState("");
@@ -71,6 +79,8 @@ export function ChemistryTeacherDesk() {
     extra: "",
   });
   const [formMessage, setFormMessage] = useState("");
+  const [schoolCode, setSchoolCode] = useState("");
+  const [schoolMessage, setSchoolMessage] = useState("");
 
   async function load() {
     const params = new URLSearchParams({ grade, subject: "chemistry" });
@@ -148,6 +158,44 @@ export function ChemistryTeacherDesk() {
         <h2 className="font-heading text-xl font-semibold">{t.courses}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.paymentOff}</p>
         <form
+          className="mt-4 space-y-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const saved = await fetch("/api/chemistry/teacher", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "school-code", code: schoolCode }),
+            });
+            setSchoolMessage(saved.ok ? t.schoolCodeSet : t.schoolCodeMissing);
+            setSchoolCode("");
+            await load();
+          }}
+        >
+          <h3 className="font-heading text-lg font-semibold">{t.schoolCodeSetup}</h3>
+          <p className="text-sm leading-6 text-muted-foreground">{desk.schoolCodeSet ? t.schoolCodeSet : t.schoolCodeMissing}</p>
+          <label className="block text-sm">{t.schoolCodeEnter}
+            <input className={field} value={schoolCode} onChange={(event) => setSchoolCode(event.target.value)} autoComplete="off" />
+          </label>
+          <Button type="submit">{t.schoolCodeSave}</Button>
+          {schoolMessage ? <p className="text-sm">{schoolMessage}</p> : null}
+        </form>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={Boolean(desk.otherSchoolsPay)}
+            onChange={async (event) => {
+              await fetch("/api/chemistry/teacher", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "other-schools-pay", otherSchoolsPay: event.target.checked }),
+              });
+              await load();
+            }}
+          />
+          {t.otherSchoolsPay}
+        </label>
+        {desk.otherSchoolsPay ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.otherSchoolsPayOn}</p> : null}
+        <form
           className="mt-4 grid gap-3 sm:grid-cols-2"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -197,6 +245,10 @@ export function ChemistryTeacherDesk() {
       <section className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
         <h2 className="font-heading text-xl font-semibold">{t.teacherLessons}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.lessonWorking}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {desk.storage?.configured ? t.lessonStorageReady : t.lessonStorageMissing}
+        </p>
+        {lessonUploadError ? <p className="mt-2 text-sm leading-6">{lessonUploadError}</p> : null}
         <form
           className="mt-4 space-y-3"
           onSubmit={async (event) => {
@@ -214,20 +266,25 @@ export function ChemistryTeacherDesk() {
                 bodyMn: lessonBodyMn,
                 published: true,
                 access: lessonAccess,
-                slidesPending: Boolean(lessonFile),
+                slidesPending: lessonFiles.length > 0,
+                filesPending: lessonFiles.length > 0,
               }),
             });
-            if (saved.ok && lessonFile && topicId) {
+            if (saved.ok && lessonFiles.length && topicId) {
               const form = new FormData();
-              form.set("file", lessonFile);
+              for (const file of lessonFiles) form.append("file", file);
               form.set("topicId", topicId);
-              await fetch("/api/chemistry/lesson-upload", { method: "POST", body: form });
+              const uploaded = await fetch("/api/chemistry/lesson-upload", { method: "POST", body: form });
+              if (!uploaded.ok) setLessonUploadError(t.lessonUploadFailed);
+              else setLessonUploadError("");
+            } else {
+              setLessonUploadError(saved.ok ? "" : t.lessonUploadFailed);
             }
             setLessonTitleEn("");
             setLessonTitleMn("");
             setLessonBodyEn("");
             setLessonBodyMn("");
-            setLessonFile(null);
+            setLessonFiles([]);
             setLessonFileKey((current) => current + 1);
             await load();
           }}
@@ -245,8 +302,9 @@ export function ChemistryTeacherDesk() {
               key={lessonFileKey}
               className="mt-1 block text-sm"
               type="file"
-              accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-              onChange={(event) => setLessonFile(event.target.files?.[0] ?? null)}
+              accept=".ppt,.pptx,.png,.jpg,.jpeg,.webp,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/png,image/jpeg,image/webp"
+              multiple
+              onChange={(event) => setLessonFiles(Array.from(event.target.files ?? []))}
             />
           </label>
           <label className="text-sm">{t.access}
@@ -260,7 +318,7 @@ export function ChemistryTeacherDesk() {
         <div className="mt-4 grid gap-2">
           {(desk.lessons ?? []).map((lesson) => (
             <Link key={lesson.id} href={chemPaths.lesson(lesson.slug)} className="text-sm font-semibold text-primary">
-              {lesson.title[locale]} · {lesson.access === "paid" ? t.paidLesson : t.freeLesson}{lesson.slides ? ` · ${lesson.slides.originalName}` : ""}
+              {lesson.title[locale]} · {lesson.access === "paid" ? t.paidLesson : t.freeLesson}{lesson.slides ? ` · ${lesson.slides.originalName}` : ""}{lesson.images?.length ? ` · ${lesson.images.length}` : ""}
             </Link>
           ))}
         </div>

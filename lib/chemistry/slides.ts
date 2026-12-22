@@ -8,6 +8,7 @@ import type { ChemLessonSlides } from "./types";
 const execFileAsync = promisify(execFile);
 
 export const MAX_SLIDE_BYTES = 20 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const pptMagic = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
@@ -109,8 +110,12 @@ export async function storeLessonSlides(input: {
   const dir = lessonSlideDir(input.lessonId);
   if (!kind || !dir || input.bytes.length === 0 || input.bytes.length > MAX_SLIDE_BYTES) return null;
 
-  fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith("original.") || /^slide-\d+\.png$/.test(name)) {
+      fs.rmSync(path.join(dir, name), { force: true });
+    }
+  }
   const storedName = `original.${kind}`;
   const storedPath = path.join(dir, storedName);
   fs.writeFileSync(storedPath, input.bytes);
@@ -134,5 +139,40 @@ export function slideFilePath(lessonId: string, part: "original" | "slide", slid
   if (part === "original") return path.join(dir, `original.${kind}`);
   if (!Number.isInteger(slideNumber) || slideNumber < 1 || slideNumber > 200) return null;
   return path.join(dir, `slide-${slideNumber}.png`);
+}
+
+const imageTypes: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+
+export function detectLessonImage(fileName: string, bytes: Buffer, mime: string) {
+  const lower = fileName.toLowerCase();
+  const png = bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const webp = bytes.length >= 12 && bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP";
+  if (png && (mime === "image/png" || lower.endsWith(".png"))) return { extension: "png", contentType: "image/png" };
+  if (jpg && (mime === "image/jpeg" || lower.endsWith(".jpg") || lower.endsWith(".jpeg"))) return { extension: "jpg", contentType: "image/jpeg" };
+  if (webp && (mime === "image/webp" || lower.endsWith(".webp"))) return { extension: "webp", contentType: "image/webp" };
+  if (imageTypes[mime] && (png || jpg || webp)) return { extension: imageTypes[mime], contentType: mime };
+  return null;
+}
+
+export function storeLessonImage(input: { lessonId: string; fileName: string; bytes: Buffer; mime: string; index: number }) {
+  const detected = detectLessonImage(input.fileName, input.bytes, input.mime);
+  const dir = lessonSlideDir(input.lessonId);
+  if (!detected || !dir || input.bytes.length === 0 || input.bytes.length > MAX_IMAGE_BYTES) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  const storedName = `image-${input.index}.${detected.extension}`;
+  fs.writeFileSync(path.join(dir, storedName), input.bytes);
+  const originalName = path.basename(input.fileName).replace(/[^\w.\- ()\u0400-\u04FF]+/g, "_").slice(0, 80) || storedName;
+  return { originalName, storedName, contentType: detected.contentType };
+}
+
+export function lessonImagePath(lessonId: string, storedName: string) {
+  const dir = lessonSlideDir(lessonId);
+  if (!dir || !/^image-\d+\.(png|jpg|webp)$/.test(storedName)) return null;
+  return path.join(dir, storedName);
 }
 

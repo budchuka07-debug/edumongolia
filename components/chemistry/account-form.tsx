@@ -14,6 +14,16 @@ export function ChemistryAccountForm() {
   const [account, setAccount] = useState<PublicAccount | null>(null);
   const [mode, setMode] = useState("local");
   const [message, setMessage] = useState("");
+  const [schoolCode, setSchoolCode] = useState("");
+  const [schoolMessage, setSchoolMessage] = useState("");
+  const [schoolGranted, setSchoolGranted] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/chemistry/school-code")
+      .then((response) => response.json())
+      .then((data) => setSchoolGranted(Boolean(data.granted)))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     fetch("/api/chemistry/auth")
@@ -54,6 +64,28 @@ export function ChemistryAccountForm() {
         <p className="font-heading text-xl font-semibold">{account.name}</p>
         <p className="text-sm text-muted-foreground">{account.email} · {account.role === "teacher" ? t.roleTeacher : t.roleStudent}</p>
         <Button type="button" onClick={() => send("out")}>{t.logout}</Button>
+        {account.role === "student" ? (
+          <form
+            className="space-y-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const opened = await fetch("/api/chemistry/school-code", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code: schoolCode }),
+              });
+              setSchoolGranted(opened.ok);
+              setSchoolMessage(opened.ok ? t.schoolCodeAccepted : t.schoolCodeRejected);
+            }}
+          >
+            <label className="block text-sm font-medium">{t.schoolCodeEnter}
+              <input className={field} value={schoolCode} onChange={(event) => setSchoolCode(event.target.value)} autoComplete="off" />
+            </label>
+            <Button type="submit">{t.schoolCodeOpen}</Button>
+            {schoolGranted ? <p className="text-sm">{t.schoolCodeAccepted}</p> : null}
+            {schoolMessage ? <p className="text-sm">{schoolMessage}</p> : null}
+          </form>
+        ) : null}
       </div>
     );
   }

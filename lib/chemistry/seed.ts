@@ -423,6 +423,8 @@ function withLessonDefaults(lesson: ChemStoreData["lessons"][number]) {
     courseId: lesson.courseId || CHEM_COURSE_ID,
     access: lesson.access === "paid" ? "paid" as const : "free" as const,
     slides: lesson.slides ?? null,
+    images: lesson.images ?? null,
+    fileLinks: lesson.fileLinks ?? null,
   };
 }
 
@@ -462,6 +464,9 @@ export function emptyStore(): ChemStoreData {
     submissions: [],
     progress: [],
     googleForm: null,
+    schoolAccess: null,
+    schoolSessions: [],
+    otherSchoolsPay: false,
   };
 }
 
@@ -472,6 +477,9 @@ export function mergeSeed(data: ChemStoreData): ChemStoreData {
   const assignmentIds = new Set(data.assignments.map((item) => item.id));
   return {
     ...data,
+    schoolAccess: data.schoolAccess ?? null,
+    schoolSessions: Array.isArray(data.schoolSessions) ? data.schoolSessions : [],
+    otherSchoolsPay: data.otherSchoolsPay === true,
     courses: [seedCourse, ...(data.courses ?? []).filter((item) => item.id !== seedCourse.id && courseIds.has(item.id))],
     topics: [...data.topics, ...seedTopics.filter((item) => !topicIds.has(item.id))].map(withTopicDefaults),
     lessons: [

@@ -19,6 +19,8 @@ export function ChemistryLessonView({ slug }: { slug: string }) {
   const [saved, setSaved] = useState(false);
   const [missing, setMissing] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [schoolCode, setSchoolCode] = useState("");
+  const [schoolMessage, setSchoolMessage] = useState("");
 
   useEffect(() => {
     fetch(`/api/chemistry/lesson?slug=${encodeURIComponent(slug)}`)
@@ -46,11 +48,56 @@ export function ChemistryLessonView({ slug }: { slug: string }) {
       <h2 className="font-heading text-3xl font-semibold">{lesson.title[locale]}</h2>
       <p className="rounded-2xl bg-card p-4 text-sm leading-6 ring-1 ring-foreground/10">{t.lessonWorking}</p>
       {locked ? <p className="rounded-2xl bg-card p-4 text-sm leading-6 ring-1 ring-foreground/10">{t.paidLocked}</p> : null}
+      {locked ? (
+        <form
+          className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const opened = await fetch("/api/chemistry/school-code", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ code: schoolCode }),
+            });
+            if (!opened.ok) {
+              setSchoolMessage(t.schoolCodeRejected);
+              return;
+            }
+            setSchoolMessage(t.schoolCodeAccepted);
+            const response = await fetch(`/api/chemistry/lesson?slug=${encodeURIComponent(slug)}`);
+            const data = await response.json();
+            setLesson(data.lesson ?? null);
+            setTopic(data.topic ?? null);
+            setPractice(data.practice ?? null);
+            setTest(data.test ?? null);
+            setLocked(Boolean(data.locked));
+          }}
+        >
+          <label className="block text-sm">{t.schoolCodeEnter}
+            <input className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value)} autoComplete="off" />
+          </label>
+          <Button type="submit">{t.schoolCodeOpen}</Button>
+          {schoolMessage ? <p className="text-sm">{schoolMessage}</p> : null}
+        </form>
+      ) : null}
       {lesson.body.map((paragraph, index) => (
         <p key={`${lesson.id}-${index}`} className="text-base leading-7">
           {paragraph[locale] || paragraph.en}
         </p>
       ))}
+      {!locked && lesson.images?.length ? (
+        <section className="space-y-4">
+          {lesson.images.map((image, index) => (
+            <figure key={`${lesson.id}-${image.storedName}`} className="space-y-2">
+              <img
+                src={`/api/chemistry/lesson-slides?slug=${encodeURIComponent(lesson.slug)}&part=image&n=${index + 1}`}
+                alt={image.originalName}
+                className="w-full rounded-xl bg-muted"
+              />
+              <figcaption className="text-sm text-muted-foreground">{image.originalName}</figcaption>
+            </figure>
+          ))}
+        </section>
+      ) : null}
       {!locked && lesson.slides ? (
         <section className="space-y-4">
           {lesson.slides.preview === "images"
