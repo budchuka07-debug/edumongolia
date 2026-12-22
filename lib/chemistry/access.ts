@@ -28,6 +28,7 @@ export function lockedLesson(lesson: ChemLesson) {
     access: lesson.access,
     createdBy: lesson.createdBy,
     body: [],
+    slides: null,
     locked: true,
   };
 }

@@ -49,7 +49,7 @@ The chemistry classroom sends test results to Bud's public Google Form from the 
 
 An entry ID may be `entry.123456789` or just `123456789`. Create one Google Form question for each field you want recorded. If the form is not configured, the test still saves in the app and the teacher desk says the form is missing. After a teacher marks a pending answer, the updated score is sent again when the form is configured.
 
-Each working topic has a lesson page. The lesson is classroom text for ages 10–12. It is not an official Cambridge objective. After the lesson the child can open practice for that topic, then the topic test.
+Each working topic has a lesson page. The lesson is classroom text for ages 10–12. It is not an official Cambridge objective. A teacher can also attach a PPT or PPTX file, up to 20 MB. The child lesson page shows the slide pictures when LibreOffice and pdftoppm can convert the file. If that conversion is not available, a PPTX lesson still shows the slide text. The original file is always offered as a download. After the lesson the child can open practice for that topic, then the topic test.
 
 ## Auth and data
 

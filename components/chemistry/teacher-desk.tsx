@@ -50,6 +50,8 @@ export function ChemistryTeacherDesk() {
   const [lessonTitleMn, setLessonTitleMn] = useState("");
   const [lessonBodyEn, setLessonBodyEn] = useState("");
   const [lessonBodyMn, setLessonBodyMn] = useState("");
+  const [lessonFile, setLessonFile] = useState<File | null>(null);
+  const [lessonFileKey, setLessonFileKey] = useState(0);
   const [lessonAccess, setLessonAccess] = useState<ChemLessonAccess>("free");
   const [courseTitleEn, setCourseTitleEn] = useState("");
   const [courseTitleMn, setCourseTitleMn] = useState("");
@@ -199,24 +201,34 @@ export function ChemistryTeacherDesk() {
           className="mt-4 space-y-3"
           onSubmit={async (event) => {
             event.preventDefault();
-            await fetch("/api/chemistry/teacher", {
+            const topicId = lessonTopic || desk.topics[0]?.id;
+            const saved = await fetch("/api/chemistry/teacher", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 action: "lesson",
-                topicId: lessonTopic || desk.topics[0]?.id,
+                topicId,
                 titleEn: lessonTitleEn,
                 titleMn: lessonTitleMn,
                 bodyEn: lessonBodyEn,
                 bodyMn: lessonBodyMn,
                 published: true,
                 access: lessonAccess,
+                slidesPending: Boolean(lessonFile),
               }),
             });
+            if (saved.ok && lessonFile && topicId) {
+              const form = new FormData();
+              form.set("file", lessonFile);
+              form.set("topicId", topicId);
+              await fetch("/api/chemistry/lesson-upload", { method: "POST", body: form });
+            }
             setLessonTitleEn("");
             setLessonTitleMn("");
             setLessonBodyEn("");
             setLessonBodyMn("");
+            setLessonFile(null);
+            setLessonFileKey((current) => current + 1);
             await load();
           }}
         >
@@ -226,8 +238,17 @@ export function ChemistryTeacherDesk() {
           </select>
           <input className={field} placeholder="Lesson title in English" value={lessonTitleEn} onChange={(event) => setLessonTitleEn(event.target.value)} required />
           <input className={field} placeholder="Хичээлийн нэр" value={lessonTitleMn} onChange={(event) => setLessonTitleMn(event.target.value)} />
-          <textarea className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder={t.lessonBody} value={lessonBodyEn} onChange={(event) => setLessonBodyEn(event.target.value)} required />
+          <textarea className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder={t.lessonBody} value={lessonBodyEn} onChange={(event) => setLessonBodyEn(event.target.value)} />
           <textarea className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="Монгол тайлбар" value={lessonBodyMn} onChange={(event) => setLessonBodyMn(event.target.value)} />
+          <label className="block text-sm">{t.lessonSlides}
+            <input
+              key={lessonFileKey}
+              className="mt-1 block text-sm"
+              type="file"
+              accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              onChange={(event) => setLessonFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
           <label className="text-sm">{t.access}
             <select className={field} value={lessonAccess} onChange={(event) => setLessonAccess(event.target.value as ChemLessonAccess)}>
               <option value="free">{t.freeLesson}</option>
@@ -239,7 +260,7 @@ export function ChemistryTeacherDesk() {
         <div className="mt-4 grid gap-2">
           {(desk.lessons ?? []).map((lesson) => (
             <Link key={lesson.id} href={chemPaths.lesson(lesson.slug)} className="text-sm font-semibold text-primary">
-              {lesson.title[locale]} · {lesson.access === "paid" ? t.paidLesson : t.freeLesson}
+              {lesson.title[locale]} · {lesson.access === "paid" ? t.paidLesson : t.freeLesson}{lesson.slides ? ` · ${lesson.slides.originalName}` : ""}
             </Link>
           ))}
         </div>

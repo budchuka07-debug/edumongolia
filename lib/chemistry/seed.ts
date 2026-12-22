@@ -422,6 +422,7 @@ function withLessonDefaults(lesson: ChemStoreData["lessons"][number]) {
     ...lesson,
     courseId: lesson.courseId || CHEM_COURSE_ID,
     access: lesson.access === "paid" ? "paid" as const : "free" as const,
+    slides: lesson.slides ?? null,
   };
 }
 

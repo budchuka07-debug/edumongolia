@@ -139,12 +139,14 @@ export async function POST(request: Request) {
     const titleMn = String(body.titleMn ?? "").trim() || titleEn;
     const bodyEn = String(body.bodyEn ?? "").trim();
     const bodyMn = String(body.bodyMn ?? "").trim() || bodyEn;
-    if (!topicId || !titleEn || !bodyEn) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
+    const slidesPending = body.slidesPending === true;
+    if (!topicId || !titleEn) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
     const saved = await updateChemistryStore((store) => {
       const topic = store.topics.find((item) => item.id === topicId);
       if (!topic) return null;
       const slugBase = topic.slug || titleEn.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const existing = store.lessons.find((item) => item.topicId === topicId && item.createdBy === account.id);
+      if (!bodyEn && !slidesPending && !existing?.slides) return null;
       const paragraphsEn = bodyEn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const paragraphsMn = bodyMn.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       const access: ChemLessonAccess = body.access === "paid" ? "paid" : "free";
@@ -158,6 +160,7 @@ export async function POST(request: Request) {
         published: body.published !== false,
         access,
         createdBy: account.id,
+        slides: existing?.slides ?? null,
       };
       if (existing) Object.assign(existing, lesson);
       else store.lessons.push(lesson);

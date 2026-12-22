@@ -51,6 +51,37 @@ export function ChemistryLessonView({ slug }: { slug: string }) {
           {paragraph[locale] || paragraph.en}
         </p>
       ))}
+      {!locked && lesson.slides ? (
+        <section className="space-y-4">
+          {lesson.slides.preview === "images"
+            ? Array.from({ length: lesson.slides.slideCount }, (_, index) => (
+                <figure key={`${lesson.id}-slide-${index + 1}`} className="space-y-2">
+                  <img
+                    src={`/api/chemistry/lesson-slides?slug=${encodeURIComponent(lesson.slug)}&part=slide&n=${index + 1}`}
+                    alt={`${t.slideLabel} ${index + 1}`}
+                    className="w-full rounded-xl bg-muted"
+                  />
+                  <figcaption className="text-sm text-muted-foreground">{t.slideLabel} {index + 1}</figcaption>
+                </figure>
+              ))
+            : null}
+          {lesson.slides.preview === "text"
+            ? lesson.slides.textSlides.map((text, index) => (
+                <article key={`${lesson.id}-text-${index + 1}`} className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+                  <p className="text-sm text-muted-foreground">{t.slideLabel} {index + 1}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-base leading-7">{text}</p>
+                </article>
+              ))
+            : null}
+          {lesson.slides.preview === "none" ? <p className="text-sm leading-6">{t.slidePreviewMissing}</p> : null}
+          <a
+            href={`/api/chemistry/lesson-slides?slug=${encodeURIComponent(lesson.slug)}&part=original`}
+            className={cn(buttonVariants({ variant: "outline" }), "inline-flex h-10 px-4")}
+          >
+            {t.downloadSlides}
+          </a>
+        </section>
+      ) : null}
       {locked ? null : <div className="flex flex-wrap gap-2">
         <Button
           type="button"

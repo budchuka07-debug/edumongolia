@@ -62,6 +62,14 @@ export type ChemTopic = {
   createdBy: string | null;
 };
 
+export type ChemLessonSlides = {
+  originalName: string;
+  kind: "ppt" | "pptx";
+  slideCount: number;
+  preview: "images" | "text" | "none";
+  textSlides: string[];
+};
+
 export type ChemLesson = {
   id: string;
   courseId: string;
@@ -72,6 +80,7 @@ export type ChemLesson = {
   published: boolean;
   access: ChemLessonAccess;
   createdBy: string | null;
+  slides?: ChemLessonSlides | null;
 };
 
 export type ChemOption = {
