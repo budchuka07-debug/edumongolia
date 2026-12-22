@@ -9,7 +9,7 @@ export async function GET() {
   const account = await currentChemistryAccount();
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
   const progress = account
     ? store.progress.find((item) => item.studentId === account.id) ?? {
         studentId: account.id,
@@ -30,6 +30,18 @@ export async function GET() {
           pendingReview: item.pendingReview,
         }))
     : [];
+  const visibleLessons = store.lessons.filter((item) => item.published && studentCanSeeLesson(item, account, store.enrollments ?? []));
+  const lessons = await Promise.all(
+    visibleLessons.map(async (item) => ({
+      id: item.id,
+      courseId: item.courseId,
+      topicId: item.topicId,
+      slug: item.slug,
+      title: item.title,
+      access: item.access,
+      locked: !(await lessonIsOpen(item, account, readerId, schoolAccess)),
+    })),
+  );
 
   return NextResponse.json({
     ok: true,
@@ -43,15 +55,7 @@ export async function GET() {
     topics: store.topics.filter((topic) =>
       store.lessons.some((lesson) => lesson.topicId === topic.id && lesson.published && studentCanSeeLesson(lesson, account, store.enrollments ?? [])),
     ),
-    lessons: store.lessons.filter((item) => item.published && studentCanSeeLesson(item, account, store.enrollments ?? [])).map((item) => ({
-      id: item.id,
-      courseId: item.courseId,
-      topicId: item.topicId,
-      slug: item.slug,
-      title: item.title,
-      access: item.access,
-      locked: !lessonIsOpen(item, account, readerId, schoolAccess),
-    })),
+    lessons,
     assignments: store.assignments
       .filter((item) => item.status === "published" && studentCanSeeAssignment(item, account, store.enrollments ?? []))
       .map((item) => ({

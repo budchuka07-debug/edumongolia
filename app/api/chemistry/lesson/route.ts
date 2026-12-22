@@ -7,7 +7,7 @@ import { readChemistryStore, updateChemistryStore } from "@/lib/chemistry/store"
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).searchParams.get("slug") ?? "";
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
   const lesson = store.lessons.find((item) => item.slug === slug && item.published);
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
   const account = await currentChemistryAccount();
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   }
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
-  const open = lessonIsOpen(lesson, account, readerId, schoolAccess);
+  const open = await lessonIsOpen(lesson, account, readerId, schoolAccess);
   const topic = store.topics.find((item) => item.id === lesson.topicId) ?? null;
   const practice = store.assignments.find(
     (item) => item.status === "published" && item.kind === "practice" && item.topicId === lesson.topicId && studentCanSeeAssignment(item, account, store.enrollments ?? []),
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   }
   const body = await request.json().catch(() => ({}));
   const lessonId = String(body.lessonId ?? "");
-  const store = readChemistryStore();
+  const store = await readChemistryStore();
   const lesson = store.lessons.find((item) => item.id === lessonId && item.published);
   if (!lesson) return NextResponse.json({ ok: false, error: "missing" }, { status: 404 });
   if (!studentCanSeeLesson(lesson, account, store.enrollments ?? [])) {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   }
   const readerId = await currentReaderId();
   const schoolAccess = await currentSchoolAccess();
-  if (!lessonIsOpen(lesson, account, readerId, schoolAccess)) {
+  if (!(await lessonIsOpen(lesson, account, readerId, schoolAccess))) {
     return NextResponse.json({ ok: false, error: "paid" }, { status: 403 });
   }
   await updateChemistryStore((data) => {

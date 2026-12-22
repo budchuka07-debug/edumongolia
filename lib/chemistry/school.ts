@@ -13,17 +13,17 @@ function safeEqual(left: string, right: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function schoolCodeConfigured() {
+export async function schoolCodeConfigured() {
   const envCode = process.env.EDU_CHEMISTRY_SCHOOL_CODE?.trim() ?? "";
-  return Boolean(envCode || readChemistryStore().schoolAccess?.codeHash);
+  return Boolean(envCode || (await readChemistryStore()).schoolAccess?.codeHash);
 }
 
-export function schoolCodeMatches(code: string) {
+export async function schoolCodeMatches(code: string) {
   const trimmed = code.trim();
   if (!trimmed) return false;
   const envCode = process.env.EDU_CHEMISTRY_SCHOOL_CODE?.trim() ?? "";
   if (envCode) return safeEqual(trimmed, envCode);
-  const access = readChemistryStore().schoolAccess;
+  const access = (await readChemistryStore()).schoolAccess;
   if (!access) return false;
   return safeEqual(hashCode(trimmed, access.salt), access.codeHash);
 }
@@ -50,7 +50,7 @@ export async function currentSchoolAccess() {
   const jar = await cookies();
   const id = jar.get(CHEM_SCHOOL_COOKIE)?.value;
   if (!id) return false;
-  return Boolean(readChemistryStore().schoolSessions?.some((item) => item.id === id));
+  return Boolean((await readChemistryStore()).schoolSessions?.some((item) => item.id === id));
 }
 
 export function schoolCookie(id: string) {

@@ -37,6 +37,13 @@ type Desk = {
     projectUrlSet: boolean;
     missing: string[];
   };
+  durable?: {
+    configured: boolean;
+    ready: boolean;
+    missing: string[];
+    error: string | null;
+    sqlFile: string;
+  };
   schoolCodeSet?: boolean;
   otherSchoolsPay?: boolean;
   students?: Array<{ id: string; email: string; name: string }>;
@@ -273,6 +280,8 @@ export function ChemistryTeacherDesk() {
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {desk.storage?.configured ? t.lessonStorageReady : t.lessonStorageMissing}
         </p>
+        {desk.durable?.configured ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.lessonStoreSql}</p> : null}
+        {desk.durable?.error ? <p className="mt-2 text-sm leading-6">{t.lessonStoreFailed}</p> : null}
         {lessonUploadError ? <p className="mt-2 text-sm leading-6">{lessonUploadError}</p> : null}
         <form
           className="mt-4 space-y-3"
@@ -296,15 +305,17 @@ export function ChemistryTeacherDesk() {
                 videoUrl: lessonVideo,
               }),
             });
+            const savedBody = await saved.json().catch(() => ({}));
             if (saved.ok && lessonFiles.length && topicId) {
               const form = new FormData();
               for (const file of lessonFiles) form.append("file", file);
               form.set("topicId", topicId);
               const uploaded = await fetch("/api/chemistry/lesson-upload", { method: "POST", body: form });
-              if (!uploaded.ok) setLessonUploadError(t.lessonUploadFailed);
+              const uploadedBody = await uploaded.json().catch(() => ({}));
+              if (!uploaded.ok) setLessonUploadError(uploadedBody.error === "store" ? t.lessonStoreFailed : t.lessonUploadFailed);
               else setLessonUploadError("");
             } else {
-              setLessonUploadError(saved.ok ? "" : t.lessonUploadFailed);
+              setLessonUploadError(saved.ok ? "" : savedBody.error === "store" ? t.lessonStoreFailed : t.lessonUploadFailed);
             }
             setLessonTitleEn("");
             setLessonTitleMn("");

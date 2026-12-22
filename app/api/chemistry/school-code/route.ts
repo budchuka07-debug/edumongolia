@@ -4,7 +4,7 @@ import { currentSchoolAccess, grantSchoolSession, schoolCodeConfigured, schoolCo
 export async function GET() {
   return NextResponse.json({
     ok: true,
-    configured: schoolCodeConfigured(),
+    configured: await schoolCodeConfigured(),
     granted: await currentSchoolAccess(),
   });
 }
@@ -12,10 +12,10 @@ export async function GET() {
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const code = String(body.code ?? "");
-  if (!schoolCodeConfigured()) {
+  if (!(await schoolCodeConfigured())) {
     return NextResponse.json({ ok: false, error: "missing" }, { status: 400 });
   }
-  if (!schoolCodeMatches(code)) {
+  if (!(await schoolCodeMatches(code))) {
     return NextResponse.json({ ok: false, error: "code" }, { status: 403 });
   }
   const id = await grantSchoolSession();
