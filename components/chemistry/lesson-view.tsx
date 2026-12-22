@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useI18n } from "@/components/language-provider";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { chemCopy } from "@/lib/chemistry/copy";
+import { chemPaths } from "@/lib/chemistry/paths";
+import type { ChemLesson, ChemTopic } from "@/lib/chemistry/types";
+import { cn } from "cn";
+
+export function ChemistryLessonView({ slug }: { slug: string }) {
+  const { locale } = useI18n();
+  const t = chemCopy[locale];
+  const [lesson, setLesson] = useState<ChemLesson | null>(null);
+  const [topic, setTopic] = useState<ChemTopic | null>(null);
+  const [practice, setPractice] = useState<{ id: string; title: string } | null>(null);
+  const [test, setTest] = useState<{ id: string; title: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/chemistry/lesson?slug=${encodeURIComponent(slug)}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          setMissing(true);
+          return;
+        }
+        setLesson(data.lesson ?? null);
+        setTopic(data.topic ?? null);
+        setPractice(data.practice ?? null);
+        setTest(data.test ?? null);
+        setLocked(Boolean(data.locked));
+      })
+      .catch(() => setMissing(true));
+  }, [slug]);
+
+  if (missing) return <p className="text-sm text-muted-foreground">{t.lessons}</p>;
+  if (!lesson) return <p className="text-sm text-muted-foreground">…</p>;
+
+  return (
+    <article className="max-w-3xl space-y-5">
+      <p className="text-sm text-muted-foreground">{topic?.title[locale]}</p>
+      <h2 className="font-heading text-3xl font-semibold">{lesson.title[locale]}</h2>
+      <p className="rounded-2xl bg-card p-4 text-sm leading-6 ring-1 ring-foreground/10">{t.lessonWorking}</p>
+      {locked ? <p className="rounded-2xl bg-card p-4 text-sm leading-6 ring-1 ring-foreground/10">{t.paidLocked}</p> : null}
+      {lesson.body.map((paragraph, index) => (
+        <p key={`${lesson.id}-${index}`} className="text-base leading-7">
+          {paragraph[locale] || paragraph.en}
+        </p>
+      ))}
+      {locked ? null : <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          onClick={async () => {
+            await fetch("/api/chemistry/lesson", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lessonId: lesson.id }),
+            });
+            setSaved(true);
+          }}
+        >
+          {saved ? t.saved : t.markRead}
+        </Button>
+      </div>}
+      {locked ? null : <section className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
+        <h3 className="font-heading text-xl font-semibold">{t.afterLesson}</h3>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {practice ? (
+            <Link href={chemPaths.quiz(practice.id)} className={cn(buttonVariants(), "h-10 px-4")}>
+              {t.practiceThis}
+            </Link>
+          ) : (
+            <Link href={chemPaths.practice} className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
+              {t.practice}
+            </Link>
+          )}
+          {test ? (
+            <Link href={chemPaths.quiz(test.id)} className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
+              {t.testThis}
+            </Link>
+          ) : (
+            <Link href={chemPaths.tests} className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
+              {t.tests}
+            </Link>
+          )}
+        </div>
+      </section>}
+    </article>
+  );
+}

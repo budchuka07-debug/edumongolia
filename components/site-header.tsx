@@ -32,7 +32,10 @@ function bucket(href: string): GroupId {
     href === "/school" ||
     href.startsWith("/school/") ||
     href === "/bank" ||
-    href.startsWith("/bank/")
+    href.startsWith("/bank/") ||
+    href.startsWith("/grade-6/") ||
+    href === "/classroom" ||
+    href.startsWith("/classroom/")
   ) {
     return "education";
   }

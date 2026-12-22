@@ -47,6 +47,8 @@ next-env.d.ts
 /data/edu-payments.json
 /data/edu-teacher-forms.json
 /data/edu-catalog.json
+/data/edu-chemistry.json
+/data/edu-chemistry-uploads
 
 # netlify
 .netlify

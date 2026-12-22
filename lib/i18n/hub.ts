@@ -70,6 +70,8 @@ export type HubCopy = {
     kidsTests: string;
     schoolExams: string;
     gradeBank: string;
+    grade6Chemistry: string;
+    chemClassroom: string;
   };
   pages: Record<
     | "tutors"
@@ -142,6 +144,8 @@ const railHrefs = [
   ["/kids", "kidsTests"],
   ["/bank", "gradeBank"],
   ["/school", "schoolExams"],
+  ["/grade-6/cambridge-science/chemistry", "grade6Chemistry"],
+  ["/classroom", "chemClassroom"],
   ["/centers", "centers"],
   ["/tutors", "tutors"],
   ["/online", "onlineTeachers"],
@@ -222,6 +226,8 @@ const mnSections: HubCopy["sections"] = {
   kidsTests: "Хүүхдийн тест",
   gradeBank: "Шалгалтын сан",
   schoolExams: "Дунд, ахлах, Cambridge",
+  grade6Chemistry: "6-р анги · Хими",
+  chemClassroom: "Анги",
 };
 
 const enSections: HubCopy["sections"] = {
@@ -263,6 +269,8 @@ const enSections: HubCopy["sections"] = {
   kidsTests: "Children's tests",
   gradeBank: "Exam bank",
   schoolExams: "School and Cambridge exams",
+  grade6Chemistry: "Grade 6 chemistry",
+  chemClassroom: "Classroom",
 };
 
 export const hubCopy: Record<Locale, HubCopy> = {
