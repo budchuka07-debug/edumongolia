@@ -49,6 +49,9 @@ export function mapChemistryAuthError(error: { message?: string; code?: string }
   if (code === "email_address_invalid" || code === "validation_failed" || includesAny(lower, ["unable to validate email", "invalid email"])) {
     return { ok: false, error: "invalid", detail };
   }
+  if (includesAny(lower, ["fetch failed", "network", "econnrefused", "enotfound", "etimedout", "certificate"])) {
+    return { ok: false, error: "auth", detail: "The classroom could not reach Supabase Auth." };
+  }
   return { ok: false, error: "auth", detail };
 }
 
