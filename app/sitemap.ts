@@ -22,6 +22,8 @@ const existing = [
   "/stories",
   "/contact",
   "/bank",
+  "/grade-6/cambridge-science/chemistry",
+  "/classroom",
   ...gradeLessons.map((lesson) => `/bank/${lesson.topic.slug}`),
   "/school",
   ...schoolTopics.map((topic) => `/school/${topic.slug}`),

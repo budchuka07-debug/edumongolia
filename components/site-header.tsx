@@ -32,7 +32,10 @@ function bucket(href: string): GroupId {
     href === "/school" ||
     href.startsWith("/school/") ||
     href === "/bank" ||
-    href.startsWith("/bank/")
+    href.startsWith("/bank/") ||
+    href.startsWith("/grade-6/") ||
+    href === "/classroom" ||
+    href.startsWith("/classroom/")
   ) {
     return "education";
   }
@@ -235,7 +238,7 @@ export function SiteHeader() {
         </div>
       </div>
       <nav aria-label={locale === "en" ? "Catalog" : "Каталог"} className="border-t border-border/80">
-        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2">
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
           {primary.map((item) => (
             <Link
               key={item.href}
